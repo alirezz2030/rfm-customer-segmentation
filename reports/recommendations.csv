@@ -1,0 +1,9 @@
+Priority,Segment,Customers,NetRevenue,RevenueSharePct,Action,CostPerCustomer,CampaignCost,ResponseAssumption,ResponseRate,IllustrativeValue,IllustrativeValuePerCost
+1,Can't Lose Them,67,772477.27,19.356816481232805,Personal win-back: call/email + $40 credit,50,3350,15% incremental win-back,0.15,115871.5905,34.588534477611944
+1,At Risk,42,328695.85,8.236495096603717,Automated win-back + $25 credit,30,1260,10% incremental win-back,0.1,32869.585,26.086972222222222
+2,Champions,77,965768.65,24.200332161719082,"Loyalty perks, early access, referral asks; no blanket discount",10,770,5% incremental revenue lift,0.05,48288.4325,62.712250000000004
+3,Loyal Customers,81,781130.11,19.573640253822862,Loyalty tier + relevant upsell,15,1215,4% incremental revenue lift,0.04,31245.2044,25.716217613168723
+4,Promising,31,262508.64,6.577969043953888,Guided second-order recommendation,10,310,15% second-order response,0.15,39376.296,127.02030967741936
+4,New Customers,51,209596.65,5.252094846921753,Welcome series + $10 credit,15,765,20% second-order response,0.2,41919.33,54.79650980392157
+5,Need Attention,70,347901.5,8.717752289391782,Service/returns audit before any paid offer,0,0,No paid offer until returns understood,0.0,0.0,
+6,Hibernating,77,322646.1,8.084899826354096,Low-cost email reactivation only,5,385,3% reactivation,0.03,9679.383,25.141254545454544

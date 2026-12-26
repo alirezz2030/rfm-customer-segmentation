@@ -1,0 +1,5 @@
+Test,Metric,GroupA,GroupB,nA,nB,MeanA,MeanB,MedianA,MedianB,U,p_value,cliffs_delta,Note
+Champions vs Loyal Customers — Monetary,Monetary,Champions,Loyal Customers,77,81,12542.45,9643.58,11462.33,8953.37,5111.0,4.227297718173863e-12,0.639,"Two-sided Mann-Whitney; ranks are defined by scores, so this confirms separation rather than a causal effect."
+Champions vs Loyal Customers — Frequency,Frequency,Champions,Loyal Customers,77,81,11.64,10.0,11.0,10.0,4482.0,1.6051823125645986e-06,0.437,Two-sided Mann-Whitney; descriptive separation test.
+Champions vs Loyal Customers — Recency,Recency,Champions,Loyal Customers,77,81,16.68,42.63,14.0,46.0,1006.5,2.0181950868776098e-13,-0.677,Two-sided Mann-Whitney; descriptive separation test.
+Return rate — Champions+Loyal vs Hibernating+Need Attention,ReturnRate,Champions + Loyal Customers,Hibernating + Need Attention,158,147,0.03,0.11,0.0,0.0,9225.0,0.00036707597367005356,-0.206,Return rate = |ReturnsValue| / GrossMonetary per customer. Two-sided Mann-Whitney; returns affect net Monetary but not R/F scores.

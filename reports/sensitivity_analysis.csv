@@ -1,0 +1,7 @@
+Scenario,CustomersScored,NetRevenue,Top2RevenueSharePct,AtRiskPoolCustomers,AtRiskPoolRevenue,AtRiskPoolRevenueSharePct,TopSegment,SameSegmentAsPrimaryPct,Note
+"Primary: exclude 46 extreme rows, net returns, quintile cut-offs",496,3990724.77,43.77,109,1101173.12,27.59,Champions,100.0,Reported headline
+Keep 46 extreme rows as valid wholesale orders,496,19871197.93,57.34,109,6083721.91,30.62,Loyal Customers,83.9,Same 46 rows treated as real orders; they dominate revenue
+Cap 46 extreme rows at upper fences (old-style sensitivity),496,4908997.47,46.14,109,1404635.51,28.61,Loyal Customers,83.9,Capping invents revenue at the fence; shown only to size the old bias
+Ignore returns (gross Monetary),500,4195598.9,44.84,103,1083291.72,25.82,Champions,91.3,Same clean rows as primary; returns not deducted
+Shift quantile cut-offs by -0.03 (primary = 0.00),496,3990724.77,42.85,123,1216836.7,30.49,Champions,90.7,Tests sensitivity of scores to arbitrary quintile boundaries
+Shift quantile cut-offs by +0.03 (primary = 0.00),496,3990724.77,46.15,90,930346.36,23.31,Loyal Customers,88.7,Tests sensitivity of scores to arbitrary quintile boundaries

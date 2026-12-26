@@ -1,0 +1,14 @@
+Data Cleaning Log (synthetic data)
+============================================================
+
+1. Loaded raw data: 5,100 rows, 8 columns
+2. Dropped 433 rows with missing CustomerID
+3. Removed 92 exact duplicate rows
+4. Created case-insensitive 'Product' key from Description (72 rows had lowercase/mixed-case names; original Description preserved, no title-casing)
+5. Outlier audit (3xIQR upper fences on positive sales): Quantity > 45, UnitPrice > $443.61; flagged 46 rows (46 exceed both fences): Quantity 127-480 and UnitPrice $548.42-$1,926.33, versus normal ranges 1-19 units and $5.08-$199.97. These 46 rows carry $15,880,473.16 (79.1% of gross sales value).
+6. Excluded 46 extreme outlier rows as suspected data-entry anomalies from the primary analysis (see sensitivity checks)
+7. Removed 139 rows with non-positive UnitPrice (102 zero, 37 negative)
+8. Kept 227 negative-quantity return lines with positive UnitPrice (total -$207,036.12); returns are netted against customer Monetary, while Frequency and Recency use positive invoices only
+9. Calculated TotalPrice = Quantity * UnitPrice (Quantity kept as integer)
+10. Final cleaned dataset: 4,390 rows (4,163 sales lines, 227 return lines), 500 customers, 10 products, net revenue $3,988,562.78
+11. Validation passed: no missing IDs, no duplicates, UnitPrice > 0, Quantity != 0, TotalPrice exact

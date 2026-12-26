@@ -1,0 +1,9 @@
+Segment,Customers,GrossSales,ReturnsValue,MeanCustomerReturnRate,AggregateReturnRatePct
+Champions,77,986996.46,-21227.81,0.02,2.15
+Loyal Customers,81,809042.52,-27912.41,0.033,3.45
+Can't Lose Them,67,796706.65,-24229.38,0.025,3.04
+Need Attention,70,400301.85,-52400.35,0.127,13.09
+At Risk,42,339163.15,-10467.3,0.027,3.09
+Hibernating,77,355522.65,-32876.55,0.097,9.25
+Promising,31,271327.74,-8819.1,0.028,3.25
+New Customers,51,231260.85,-21664.199999999997,0.1,9.37
