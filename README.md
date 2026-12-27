@@ -195,7 +195,7 @@ Two-sided Mann–Whitney U tests with Cliff's delta effect size (`|δ|` < 0.15 n
 rfm-customer-segmentation/
 ├── README.md
 ├── LICENSE                              # MIT
-├── requirements.txt                     # pinned minimum versions (tested on Python 3.14.7)
+├── requirements.txt                     # exact tested versions (Python 3.14.7)
 ├── .gitignore
 ├── data/
 │   ├── raw/
@@ -237,7 +237,7 @@ rfm-customer-segmentation/
 
 ## How to run
 
-Requires **Python 3.11+** (tested on **Python 3.14.7**, pandas 3.1.2, NumPy 2.3.5, SciPy 1.16.3). `requirements.txt` pins the tested minimum versions.
+Requires **Python 3.11+** (tested on **Python 3.14.7**, pandas 3.1.2, NumPy 2.3.5, SciPy 1.16.3). `requirements.txt` pins the exact tested versions.
 
 ```bash
 # from the project root (PowerShell or bash)
