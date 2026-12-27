@@ -1,14 +1,15 @@
-Data Cleaning Log (synthetic data)
+Data Cleaning Log
 ============================================================
 
-1. Loaded raw data: 5,100 rows, 8 columns
-2. Dropped 433 rows with missing CustomerID
-3. Removed 92 exact duplicate rows
-4. Created case-insensitive 'Product' key from Description (72 rows had lowercase/mixed-case names; original Description preserved, no title-casing)
-5. Outlier audit (3xIQR upper fences on positive sales): Quantity > 45, UnitPrice > $443.61; flagged 46 rows (46 exceed both fences): Quantity 127-480 and UnitPrice $548.42-$1,926.33, versus normal ranges 1-19 units and $5.08-$199.97. These 46 rows carry $15,880,473.16 (79.1% of gross sales value).
-6. Excluded 46 extreme outlier rows as suspected data-entry anomalies from the primary analysis (see sensitivity checks)
-7. Removed 139 rows with non-positive UnitPrice (102 zero, 37 negative)
-8. Kept 227 negative-quantity return lines with positive UnitPrice (total -$207,036.12); returns are netted against customer Monetary, while Frequency and Recency use positive invoices only
-9. Calculated TotalPrice = Quantity * UnitPrice (Quantity kept as integer)
-10. Final cleaned dataset: 4,390 rows (4,163 sales lines, 227 return lines), 500 customers, 10 products, net revenue $3,988,562.78
-11. Validation passed: no missing IDs, no duplicates, UnitPrice > 0, Quantity != 0, TotalPrice exact
+1. Loaded raw data: 1,067,371 rows, 8 columns
+2. Dropped 243,007 rows with missing CustomerID
+3. Stripped text fields; labelled 0 missing/blank descriptions as UNKNOWN for grouping (original Description preserved, no title-casing)
+4. Removed 26,479 exact duplicate rows
+5. Removed 0 rows with Quantity == 0
+6. Removed 70 rows with non-positive UnitPrice (70 zero, 0 negative)
+7. Outlier audit (3xIQR upper fences on positive sales; flag only rows above BOTH): Quantity > 42, UnitPrice > £11.25; flagged 25 rows (36,742 quantity-only, 20,650 price-only, 25 both): Quantity 48-200 and UnitPrice £12.48-£649.50, versus non-flagged sales ranges 1-80,995 units and £0.00-£10,953.50. These 25 rows carry £78,437.91 (0.45% of gross sales value).
+8. Excluded 25 extreme outlier rows as data-entry anomalies from the primary analysis (see sensitivity checks)
+9. Kept 18,390 return/cancellation lines (18,390 with a 'C' invoice number) with positive UnitPrice (total -£1,084,812.98); returns are netted against customer Monetary, while Frequency and Recency use positive sales invoices only
+10. Calculated TotalPrice = Quantity * UnitPrice (Quantity kept as integer)
+11. Final cleaned dataset: 797,790 rows (779,400 sales lines, 18,390 return lines), 5,939 customers, 5,255 products, net revenue £16,211,553.38
+12. Validation passed: no missing IDs, no duplicates, UnitPrice > 0, Quantity != 0, TotalPrice exact, return rows have non-positive TotalPrice

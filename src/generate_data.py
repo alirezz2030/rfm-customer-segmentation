@@ -1,16 +1,17 @@
 """
-Generate the synthetic retail dataset used in this project.
+Generate the synthetic retail dataset used as deterministic TEST DATA.
 
-The project does NOT use real transaction data. This script creates a
-reproducible synthetic dataset (default seed = 2025) with the same column
-schema as the UCI Online Retail II dataset and deliberately injected
-data-quality issues so that the cleaning pipeline has something real to fix.
+The headline analysis in this repository uses the real UCI Online Retail II
+dataset (see ``src/download_data.py`` and ``data/raw/online_retail_ii.csv.gz``).
+This script creates a reproducible synthetic file (default seed = 2025) with the
+same column schema and deliberately injected data-quality issues so the test
+suite can verify the cleaning, RFM and validation logic on known answers.
 
 Run from the project root:
     python src/generate_data.py
 
 Output:
-    data/raw/online_retail_ii.csv
+    data/test_data/online_retail_ii_synthetic.csv
 """
 
 from __future__ import annotations
@@ -114,7 +115,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("data/raw/online_retail_ii.csv"),
+        default=Path("data/test_data/online_retail_ii_synthetic.csv"),
     )
     args = parser.parse_args()
 

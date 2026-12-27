@@ -1,4 +1,9 @@
-"""Unit and regression tests for the synthetic RFM segmentation pipeline."""
+"""Unit and regression tests for the RFM pipeline on the synthetic test file.
+
+Headline analysis runs on the real UCI Online Retail II dataset; these tests use
+the deterministic synthetic file (``data/test_data/``) so expected values are
+exact and fast. Real-data checks live in ``tests/test_real_data.py``.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +17,7 @@ import generate_data
 import rfm_analysis as ra
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_PATH = ROOT / "data" / "raw" / "online_retail_ii.csv"
+TEST_DATA_PATH = ROOT / "data" / "test_data" / "online_retail_ii_synthetic.csv"
 
 EXPECTED_SEGMENTS = {
     "Champions", "Loyal Customers", "Can't Lose Them", "At Risk",
@@ -25,7 +30,7 @@ EXPECTED_SEGMENTS = {
 # ---------------------------------------------------------------------------
 @pytest.fixture(scope="module")
 def raw() -> pd.DataFrame:
-    return ra.load_data(RAW_PATH)
+    return ra.load_data(TEST_DATA_PATH)
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +50,7 @@ def scored(cleaned: tuple[pd.DataFrame, list[str]]) -> pd.DataFrame:
 def test_generator_reproduces_checked_in_raw_file() -> None:
     generated = generate_data.generate(seed=2025)
     generated["InvoiceDate"] = pd.to_datetime(generated["InvoiceDate"])
-    checked_in = ra.load_data(RAW_PATH)
+    checked_in = ra.load_data(TEST_DATA_PATH)
     pd.testing.assert_frame_equal(generated, checked_in)
 
 
@@ -389,7 +394,7 @@ def test_sensitivity_analysis_scenarios(raw: pd.DataFrame, scored: pd.DataFrame)
     assert primary["SameSegmentAsPrimaryPct"] == pytest.approx(100.0)
 
     keep = sens.loc[sens.index.str.startswith("Keep 46")]
-    cap = sens.loc[sens.index.str.startswith("Cap 46")]
+    cap = sens.loc[sens.index.str.startswith("Winsorize")]
     gross = sens.loc[sens.index.str.startswith("Ignore returns")]
     assert keep["NetRevenue"].iloc[0] > 19_000_000
     assert keep["NetRevenue"].iloc[0] > primary["NetRevenue"] * 4

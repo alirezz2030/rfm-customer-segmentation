@@ -1,9 +1,9 @@
-Priority,Segment,Customers,NetRevenue,RevenueSharePct,Action,CostPerCustomer,CampaignCost,ResponseAssumption,ResponseRate,IllustrativeValue,IllustrativeValuePerCost
-1,Can't Lose Them,67,772477.27,19.356816481232805,Personal win-back: call/email + $40 credit,50,3350,15% incremental win-back,0.15,115871.5905,34.588534477611944
-1,At Risk,42,328695.85,8.236495096603717,Automated win-back + $25 credit,30,1260,10% incremental win-back,0.1,32869.585,26.086972222222222
-2,Champions,77,965768.65,24.200332161719082,"Loyalty perks, early access, referral asks; no blanket discount",10,770,5% incremental revenue lift,0.05,48288.4325,62.712250000000004
-3,Loyal Customers,81,781130.11,19.573640253822862,Loyalty tier + relevant upsell,15,1215,4% incremental revenue lift,0.04,31245.2044,25.716217613168723
-4,Promising,31,262508.64,6.577969043953888,Guided second-order recommendation,10,310,15% second-order response,0.15,39376.296,127.02030967741936
-4,New Customers,51,209596.65,5.252094846921753,Welcome series + $10 credit,15,765,20% second-order response,0.2,41919.33,54.79650980392157
-5,Need Attention,70,347901.5,8.717752289391782,Service/returns audit before any paid offer,0,0,No paid offer until returns understood,0.0,0.0,
-6,Hibernating,77,322646.1,8.084899826354096,Low-cost email reactivation only,5,385,3% reactivation,0.03,9679.383,25.141254545454544
+Priority,Segment,Customers,NetRevenue,RevenueSharePct,Action,CostPerCustomer,CampaignCost,ResponseAssumption,ResponseRate,IllustrativeValue,IllustrativeValuePerCost,AvgNetRevenue,BreakevenResponsePct100Margin,BreakevenResponsePct30Margin
+1,Can't Lose Them,390,1205117.59,7.373001469014992,Personal win-back: call/email + £40 credit,50,19500,15% incremental win-back,0.15,180767.6385,9.270135307692307,3090.0451025641028,1.6180993590841204,5.393664530280401
+1,At Risk,461,393439.95,2.407095667169861,Automated win-back + £25 credit,30,13830,10% incremental win-back,0.1,39343.995,2.8448297180043385,853.4489154013015,3.5151488810427107,11.717162936809036
+2,Champions,1255,11269295.28,68.94640933272223,"Loyalty perks, early access, referral asks; no blanket discount",10,12550,5% incremental revenue lift,0.05,563464.764,44.89759075697211,8979.518151394423,,
+3,Loyal Customers,1133,2517826.97,15.404257727692421,Loyalty tier + relevant upsell,15,16995,4% incremental revenue lift,0.04,100713.07880000002,5.926041706384232,2222.2656398940867,,
+4,Promising,263,289581.44,1.7716813697155287,Guided second-order recommendation,10,2630,15% second-order response,0.15,43437.216,16.516051711026616,1101.0701140684412,,
+4,New Customers,353,104334.03,0.6383235651371201,Welcome series + £10 credit,15,5295,20% second-order response,0.2,20866.806,3.9408509915014167,295.5638243626062,,
+5,Need Attention,633,224523.35,1.373651005606986,Service/returns audit before any paid offer,0,0,No paid offer until returns understood,0.0,0.0,,354.69723538704585,,
+6,Hibernating,1348,340888.17,2.0855798629408704,Low-cost email reactivation only,5,6740,3% reactivation,0.03,10226.6451,1.5173063946587537,252.88439910979227,,
