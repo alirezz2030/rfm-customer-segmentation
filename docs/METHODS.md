@@ -28,7 +28,7 @@ Companion document to the short [README](../README.md). Every number here is pro
 
 ## 2. Cleaning rules and audit
 
-Rules are shared with the companion cohort repository so both projects use one outlier treatment and one returns treatment.
+Rules are shared with the companion [cohort repository](https://github.com/alirezz2030/cohort-customer-analysis) so both projects use one outlier treatment and one returns treatment.
 
 | Step | Rule | Raw / intermediate count | Resulting rows |
 |---|---|---:|---:|
