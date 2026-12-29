@@ -1,7 +1,8 @@
 Scenario,CustomersScored,NetRevenue,Top2RevenueSharePct,AtRiskPoolCustomers,AtRiskPoolRevenue,AtRiskPoolRevenueSharePct,TopSegment,SameSegmentAsPrimaryPct,Note
-"Primary: exclude 25 extreme rows, net returns, quintile cut-offs",5836,16345006.78,84.35,851,1598557.54,9.78,Champions,100.0,Reported headline
-Keep 25 extreme rows as valid wholesale orders,5838,16382628.04,84.43,852,1602002.88,9.78,Champions,100.0,Same rows treated as real orders; they can dominate revenue when both fields are extreme
-"Winsorize at 3xIQR fences (old style; 57,417 rows clipped)",5825,12751670.43,82.86,848,1327918.41,10.41,Champions,95.5,"Capping clips every line above either fence (57,417 rows vs 25 flagged on both); it changes revenue and is shown only as an old-style sensitivity"
-Ignore returns (gross Monetary),5878,17296366.35,82.77,861,1831909.05,10.59,Champions,98.0,Same clean rows as primary; returns not deducted
-Shift quantile cut-offs by -0.03 (primary = 0.00),5836,16345006.78,83.26,1055,1864437.08,11.41,Champions,89.4,Tests sensitivity of scores to arbitrary quintile boundaries
-Shift quantile cut-offs by +0.03 (primary = 0.00),5836,16345006.78,85.23,672,1344420.84,8.23,Champions,90.6,Tests sensitivity of scores to arbitrary quintile boundaries
+"Primary: exclude 25 extreme rows and non-product lines, net returns, quintile cut-offs",5831,16284368.13,83.88,855,1644713.75,10.1,Champions,100.0,Reported headline
+Include non-product adjustment lines (old base),5836,16345006.78,84.35,851,1598557.54,9.78,Champions,98.7,"Adds POST/DOT/manual/carriage/charges/test lines back into Frequency, Monetary and segment membership"
+Keep 25 extreme rows as valid wholesale orders,5832,16360309.88,84.0,856,1648159.09,10.07,Champions,99.9,Same rows treated as real orders; they can dominate revenue when both fields are extreme
+"Winsorize at 3xIQR fences (old style; 54,507 rows clipped)",5816,12693264.71,82.41,851,1346654.56,10.61,Champions,95.5,"Capping clips every line above either fence (54,507 rows vs 25 flagged on both); it changes revenue and is shown only as an old-style sensitivity"
+Ignore returns (gross Monetary),5852,16988839.81,82.48,861,1808699.62,10.65,Champions,98.6,Same clean rows as primary; returns not deducted
+Shift quantile cut-offs by -0.03 (primary = 0.00),5831,16284368.13,82.77,1059,1911961.97,11.74,Champions,89.3,Tests sensitivity of scores to arbitrary quintile boundaries
+Shift quantile cut-offs by +0.03 (primary = 0.00),5831,16284368.13,84.74,676,1391938.86,8.55,Champions,90.9,Tests sensitivity of scores to arbitrary quintile boundaries

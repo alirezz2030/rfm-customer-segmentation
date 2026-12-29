@@ -15,7 +15,7 @@ Companion document to the short [README](../README.md). Every number here is pro
 | Column | Type | Meaning / caveat |
 |---|---|---|
 | `InvoiceNo` | text | Invoice identifier. A row is one invoice **line**, and invoices can contain several rows (real baskets). Invoice numbers starting with `C` are cancellations. |
-| `StockCode` | text | Product code. Includes non-product adjustment codes such as `POSTAGE`, `MANUAL`, `M`, `D`, `BANK CHARGES`. |
+| `StockCode` | text | Product code. Non-product adjustment/service codes (for example `POST`, `DOT`, `M`, `D`, `C2`, `BANK CHARGES`, `ADJUST`, `PADS`, `CRUK`, test codes, and the service descriptions `Next Day Carriage` / `Packing Charge`) are excluded before scoring. Non-standard codes that are real products (letter-suffixed codes and `SP1002`) are kept. |
 | `Description` | text | Product name. Missing in 4,382 raw rows; casing is preserved and never title-cased. |
 | `Quantity` | integer | Units on the line. Negative values are returns; zero rows are dropped. |
 | `InvoiceDate` | datetime | Transaction timestamp. |
@@ -28,7 +28,7 @@ Companion document to the short [README](../README.md). Every number here is pro
 
 ## 2. Cleaning rules and audit
 
-Rules are shared with the companion [cohort repository](https://github.com/alirezz2030/cohort-customer-analysis) so both projects use one outlier treatment and one returns treatment.
+The outlier and returns rules are shared with the companion [cohort repository](https://github.com/alirezz2030/cohort-customer-analysis) so both projects use one outlier treatment and one returns treatment. **Non-product exclusion is specific to this product/RFM analysis.**
 
 | Step | Rule | Raw / intermediate count | Resulting rows |
 |---|---|---:|---:|
@@ -36,17 +36,42 @@ Rules are shared with the companion [cohort repository](https://github.com/alire
 | 2 | Strip text fields; label blank `Description` as `UNKNOWN` for grouping; `Product = upper(Description)` | 0 descriptions needed labelling after step 1 | 824,364 |
 | 3 | Drop exact duplicate rows | 26,479 removed | 797,885 |
 | 4 | Drop `Quantity == 0` and `UnitPrice <= 0` | 0 zero-quantity, 70 non-positive price (70 zero, 0 negative) | 797,815 |
-| 5 | Outlier audit on positive sales lines; exclude rows above **both** 3×IQR upper fences | 25 excluded | 797,790 |
-| 6 | Keep return/cancellation lines (`InvoiceNo` starts with `C` or `Quantity < 0`) with positive price and net them in revenue | 18,390 return lines kept | 797,790 |
-| 7 | `TotalPrice = Quantity × UnitPrice`; integer `Quantity`; contract validation | — | 797,790 |
+| 5 | Exclude explicit non-product adjustment/service/test lines | 3,746 excluded (2,939 sales lines, 807 return lines) | 794,069 |
+| 6 | Outlier audit on positive **product** sales lines; exclude rows above **both** 3×IQR upper fences | 25 excluded | 794,044 |
+| 7 | Keep return/cancellation lines (`InvoiceNo` starts with `C` or `Quantity < 0`) with positive price and net them in revenue | 17,583 return lines kept | 794,044 |
+| 8 | `TotalPrice = Quantity × UnitPrice`; integer `Quantity`; contract validation | — | 794,044 |
 
-**Cleaned file:** 797,790 rows = 779,400 sales lines + 18,390 return lines; 5,939 customers; 5,255 products; 44,864 invoices; gross sales £17,296,366.36; returns −£1,084,812.98; **net revenue £16,211,553.38** (net return rate 6.27% of gross).
+**Cleaned product file:** 794,044 rows = 776,461 sales lines + 17,583 return lines; 5,875 customers; 5,240 products; 43,868 invoices; gross product sales £16,988,839.81; returns −£709,923.43; **net revenue £16,278,916.38** (net return rate 4.18% of gross product sales).
 
-`validate_clean_data()` asserts: required columns present; no missing/blank `CustomerID`; no duplicate rows; `UnitPrice > 0`; `Quantity != 0` and integer; `InvoiceDate` present; `Product` non-blank; at least one positive sale; `TotalPrice == Quantity × UnitPrice`; return rows have non-positive `TotalPrice`; non-return rows have positive `Quantity`.
+`validate_clean_data(require_products_only=True)` asserts: required columns present; no missing/blank `CustomerID`; no duplicate rows; `UnitPrice > 0`; `Quantity != 0` and integer; `InvoiceDate` present; `Product` non-blank; at least one positive sale; `TotalPrice == Quantity × UnitPrice`; return rows have non-positive `TotalPrice`; non-return rows have positive `Quantity`; and no excluded non-product lines remain.
+
+### Non-product exclusion audit
+
+Exclusion is code/description based before the outlier audit, so the 3×IQR fences and every product/revenue measure are merchandise-only. The rule excludes `POST`, `DOT`, `M`, `D`, `C2`, `C3`, `S`, `B`, `BANK CHARGES`, `AMAZONFEE`, `ADJUST`, `ADJUST2`, `CRUK`, `PADS`, `GIFT`, any `GIFT_*` prefix, `TEST001`, `TEST002`, and the exact descriptions `NEXT DAY CARRIAGE` and `PACKING CHARGE`. It is **not** a blanket "drop non-numeric StockCode" rule: real products with letter-suffixed codes and `SP1002` ("KID'S CHALKBOARD/EASEL") are kept.
+
+| StockCode | Description (examples) | Rows | Sales | Returns | Gross (£) | Returns (£) | Net (£) | Customers |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| POST | POSTAGE | 1,983 | 1,803 | 180 | 124,648.04 | −14,309.53 | 110,338.51 | 496 |
+| M | Manual | 1,078 | 681 | 397 | 151,777.67 | −337,478.86 | −185,701.19 | 577 |
+| C2 | CARRIAGE | 254 | 248 | 6 | 12,546.00 | −275.00 | 12,271.00 | 45 |
+| D | Discount | 170 | 5 | 165 | 397.89 | −13,183.23 | −12,785.34 | 55 |
+| 23444 | Next Day Carriage | 80 | 79 | 1 | 1,200.00 | −15.00 | 1,185.00 | 63 |
+| ADJUST | Adjustment by ... | 61 | 32 | 29 | 3,538.52 | −1,500.40 | 2,038.12 | 53 |
+| BANK CHARGES | Bank Charges | 37 | 31 | 6 | 450.00 | −120.00 | 330.00 | 22 |
+| PADS | PADS TO MATCH ALL CUSHIONS | 18 | 17 | 1 | 0.02 | −36.60 | −36.58 | 15 |
+| 23574 | PACKING CHARGE | 16 | 14 | 2 | 105.00 | −15.00 | 90.00 | 9 |
+| CRUK | CRUK Commission | 16 | 0 | 16 | 0.00 | −7,933.43 | −7,933.43 | 1 |
+| DOT | DOTCOM POSTAGE | 16 | 16 | 0 | 11,906.36 | 0.00 | 11,906.36 | 1 |
+| TEST001 | This is a test product. | 13 | 9 | 4 | 225.00 | −22.50 | 202.50 | 3 |
+| ADJUST2 | Adjustment by Peter on Jun 25 2010 | 3 | 3 | 0 | 731.05 | 0.00 | 731.05 | 3 |
+| TEST002 | This is a test product. | 1 | 1 | 0 | 1.00 | 0.00 | 1.00 | 1 |
+| **Total** | | **3,746** | **2,939** | **807** | **307,526.55** | **−374,889.55** | **−67,363.00** | — |
+
+`POST` contributes the most lines (1,983, net +£110,338.51), `M` manual adjustments the largest net negative value (1,078 lines, net −£185,701.19), and `DOT` £11,906.36 from one customer. These lines are excluded from product revenue, categories, Frequency, Monetary and segment membership. Full audit: `reports/non_product_exclusions.csv`.
 
 ### Outlier audit
 
-Fences are computed on positive-quantity, non-cancelled sales lines with positive `UnitPrice`:
+Fences are computed on positive-quantity, non-cancelled **product** sales lines with positive `UnitPrice` (after non-product exclusion):
 
 - `Quantity`: Q1 = 2, Q3 = 12, IQR = 10 → upper fence **42**
 - `UnitPrice`: Q1 = £1.25, Q3 = £3.75, IQR = £2.50 → upper fence **£11.25**
@@ -56,18 +81,18 @@ A row is flagged only when `Quantity > 42` **and** `UnitPrice > £11.25`. This k
 | Audit item | Value |
 |---|---:|
 | Rows flagged above both fences | **25** |
-| Rows above only the Quantity fence (kept) | 36,742 |
-| Rows above only the UnitPrice fence (kept) | 20,650 |
+| Rows above only the Quantity fence (kept) | 36,716 |
+| Rows above only the UnitPrice fence (kept) | 17,766 |
 | Flagged Quantity range | 48–200 |
 | Flagged UnitPrice range | £12.48–£649.50 |
 | Flagged sales value | £78,437.91 |
-| Share of gross sales value | 0.45% |
+| Share of gross product sales value (pre-outlier, £17,067,277.72) | 0.460% |
 
-Primary policy: **drop** the 25 flagged rows. Sensitivity checks below also run "keep" and "winsorize at fences" (the old approach). Winsorizing clips 57,417 lines above either fence, not just the 25 extreme-on-both rows, so it changes far more of the distribution.
+Primary policy: **drop** the 25 flagged rows. Sensitivity checks also run "keep" and "winsorize at fences" (the old approach). Winsorizing clips 54,507 lines above either fence, not just the 25 extreme-on-both rows, so it changes far more of the distribution and fabricates revenue at the fences.
 
 ## 3. RFM construction and segment rules
 
-All metrics are at customer level, computed from the cleaned file:
+All metrics are at customer level, computed from the cleaned product file:
 
 - **Recency:** days from the reference date (`max(positive InvoiceDate) + 1 day` = 2011-12-10 12:50) to the customer's latest positive-quantity, non-cancelled invoice.
 - **Frequency:** count of distinct positive-quantity, non-cancelled invoices.
@@ -91,19 +116,19 @@ All metrics are at customer level, computed from the cleaned file:
 
 ### Scoring population
 
-- 5,878 customers have at least one positive sale; their combined net revenue is £16,272,603.05.
-- 5,836 have positive net Monetary and are scored; scored net revenue is £16,345,006.79.
-- 42 customers have net Monetary ≤ 0 after returns (combined −£72,403.74) and are excluded from scoring.
+- 5,852 customers have at least one positive product sale; their combined net revenue is £16,280,322.51.
+- 5,831 have positive net Monetary and are scored; scored net revenue is £16,284,368.13.
+- 21 customers have net Monetary ≤ 0 after returns (combined −£4,045.62) and are excluded from scoring.
 
 ### Score boundaries
 
 | Score | Recency (days) | Frequency (invoices) | Monetary, net (£) | Customers (R / F / M) |
 |---:|---|---|---|---|
-| 1 | 409–739 | 1–1 | £0.00–£275.88 | 1,168 / 1,594 / 1,167 |
-| 2 | 187–408 | 2–2 | £276.56–£596.09 | 1,164 / 940 / 1,167 |
-| 3 | 59–186 | 3–4 | £596.40–£1,188.43 | 1,173 / 1,144 / 1,167 |
-| 4 | 20–58 | 5–8 | £1,188.46–£2,849.83 | 1,145 / 1,033 / 1,167 |
-| 5 | 1–19 | 9–398 | £2,850.29–£549,224.30 | 1,186 / 1,125 / 1,168 |
+| 1 | 409–738 | 1–1 | £0.00–£277.93 | 1,163 / 1,600 / 1,166 |
+| 2 | 187–408 | 2–2 | £277.94–£593.19 | 1,166 / 945 / 1,166 |
+| 3 | 59–186 | 3–4 | £593.50–£1,179.89 | 1,174 / 1,145 / 1,166 |
+| 4 | 20–58 | 5–8 | £1,179.95–£2,835.36 | 1,142 / 1,025 / 1,166 |
+| 5 | 1–19 | 9–373 | £2,837.37–£557,252.33 | 1,186 / 1,116 / 1,167 |
 
 Ties widen bins, so bin counts are not exactly equal.
 
@@ -113,165 +138,238 @@ Ties widen bins, so bin counts are not exactly equal.
 
 | Segment | Customers | Customer share | Net revenue | Revenue share | Avg recency (days) | Avg frequency | Avg monetary | Median monetary |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Champions | 1,255 | 21.50% | £11,269,295.28 | 68.95% | 19.27 | 17.43 | £8,979.52 | £3,933.83 |
-| Loyal Customers | 1,133 | 19.41% | £2,517,826.97 | 15.40% | 71.87 | 6.11 | £2,222.27 | £1,322.88 |
-| Can't Lose Them | 390 | 6.68% | £1,205,117.59 | 7.37% | 358.64 | 6.34 | £3,090.05 | £1,919.96 |
-| At Risk | 461 | 7.90% | £393,439.95 | 2.41% | 383.77 | 2.96 | £853.45 | £836.30 |
-| Hibernating | 1,348 | 23.10% | £340,888.17 | 2.09% | 461.93 | 1.24 | £252.88 | £231.99 |
-| Promising | 263 | 4.51% | £289,581.44 | 1.77% | 62.07 | 1.76 | £1,101.07 | £852.15 |
-| Need Attention | 633 | 10.85% | £224,523.35 | 1.37% | 152.34 | 2.54 | £354.70 | £365.30 |
-| New Customers | 353 | 6.05% | £104,334.03 | 0.64% | 27.03 | 1.42 | £295.56 | £288.97 |
-| **Total** | **5,836** | **100%** | **£16,345,006.79** | **100%** | — | — | — | — |
+| Champions | 1,247 | 21.39% | £11,200,465.67 | 68.78% | 19.24 | 17.35 | £8,981.93 | £3,911.28 |
+| Loyal Customers | 1,130 | 19.38% | £2,458,314.14 | 15.10% | 71.64 | 6.04 | £2,175.50 | £1,321.74 |
+| Can't Lose Them | 394 | 6.76% | £1,253,985.02 | 7.70% | 363.99 | 6.42 | £3,182.70 | £1,882.60 |
+| At Risk | 461 | 7.91% | £390,728.73 | 2.40% | 384.41 | 2.92 | £847.57 | £835.46 |
+| Hibernating | 1,341 | 23.00% | £339,478.40 | 2.08% | 460.58 | 1.24 | £253.15 | £232.85 |
+| Promising | 267 | 4.58% | £314,049.60 | 1.93% | 62.39 | 1.78 | £1,176.22 | £860.41 |
+| Need Attention | 632 | 10.84% | £222,186.02 | 1.36% | 151.33 | 2.52 | £351.56 | £362.85 |
+| New Customers | 359 | 6.16% | £105,160.55 | 0.65% | 27.02 | 1.42 | £292.93 | £291.88 |
+| **Total** | **5,831** | **100%** | **£16,284,368.13** | **100%** | — | — | — | — |
 
-- **Top two (Champions + Loyal Customers):** 2,388 customers (40.9%), £13,787,122.25 (84.35% of scored net revenue). Median recency: Champions 16 days, Loyal 66 days; median monetary £3,933.83 vs £1,322.88.
-- **At-risk pool (Can't Lose Them + At Risk):** 851 customers (14.6%), £1,598,557.54 (9.78%). Median recency 377 days; all 851 are past 180 days; median net revenue £1,131.04; mean £1,878.45.
-- **Promising + New Customers:** 616 customers (10.6%), £393,915.47 (2.41%).
-- **Hibernating + Need Attention:** 1,981 customers (33.9%), £565,411.52 (3.46%).
-- All 25 R×F score cells are populated (15–712 customers per cell).
+- **Top two (Champions + Loyal Customers):** 2,377 customers (40.8%), £13,658,779.81 (83.88% of scored net revenue). Median recency: Champions 16 days, Loyal 66 days; median monetary £3,911.28 vs £1,321.74.
+- **At-risk pool (Can't Lose Them + At Risk):** 855 customers (14.7%), £1,644,713.75 (10.10%). Median recency 378 days; all 855 are past 180 days; median net revenue £1,127.45; mean £1,923.64. Can't Lose Them: 394 customers, £1,253,985.02 (7.70%), median recency 369 days. At Risk: 461 customers, £390,728.73 (2.40%), median recency 382 days.
+- **Promising + New Customers:** 626 customers (10.7%), £419,210.15 (2.57%).
+- **Hibernating + Need Attention:** 1,973 customers (33.8%), £561,664.42 (3.45%).
+- All 25 R×F score cells are populated (16–709 customers per cell).
+
+### Customer concentration
+
+Concentration is computed over the 5,831 scored customers, ranked by net Monetary. "Top X%" means `ceil(X% × N)` customers; HHI is on the 0–10,000 scale (sum of squared revenue shares × 10,000).
+
+| Metric | Value |
+|---|---:|
+| Top 1% customers (59) | 31.09% of scored net revenue |
+| Top 5% customers (292) | 50.99% |
+| Top 10% customers (584) | 63.09% |
+| Top 20% customers (1,167) | 76.64% |
+| Largest single customer | 3.42% |
+| Top 10 customers | 16.15% |
+| Gini coefficient | 0.7351 |
+| HHI | 42.74 |
+| Customers needed for 50% of revenue | 275 (4.72% of scored customers) |
+| Customers needed for 80% of revenue | 1,381 (23.68%) |
+
+**Trimming sensitivity.** The globally largest customers by Monetary are removed and segment revenue shares are recomputed on the remainder:
+
+| Trim | Excluded customers | Excluded revenue share | Top-2 revenue share | Pool customers | Pool revenue | Pool revenue share |
+|---|---:|---:|---:|---:|---:|---:|
+| None | 0 | 0.00% | 83.88% | 855 | £1,644,713.75 | 10.10% |
+| Top 1% | 59 | 31.09% | 78.28% | 851 | £1,455,954.60 | 12.98% |
+| Top 5% | 292 | 50.99% | 72.66% | 833 | £1,228,722.56 | 15.40% |
+| Top 10% | 584 | 63.09% | 65.32% | 820 | £1,142,543.22 | 19.01% |
+
+The top-2 revenue share is partly whale-driven, but the at-risk pool is broad-based: after removing the globally largest 10% of customers (who carry 63.09% of revenue), the pool still holds £1.14M across 820 customers (19.01% of remaining revenue). Because trimming ranks on Monetary — one of the scoring inputs — this is a dependence check, not a causal test.
+
+**Per-segment concentration:**
+
+| Segment | Customers | Net revenue | Top 1% revenue share | Top 10% revenue share | Largest customer share | Gini |
+|---|---:|---:|---:|---:|---:|---:|
+| Champions | 1,247 | £11,200,465.67 | 26.33% | 55.15% | 4.98% | 0.6222 |
+| Loyal Customers | 1,130 | £2,458,314.14 | 9.66% | 36.66% | 1.07% | 0.4452 |
+| Can't Lose Them | 394 | £1,253,985.02 | 15.05% | 41.95% | 4.36% | 0.4481 |
+| At Risk | 461 | £390,728.73 | 1.51% | 13.77% | 0.30% | 0.1161 |
+| Hibernating | 1,341 | £339,478.40 | 2.41% | 20.62% | 0.17% | 0.3112 |
+| Promising | 267 | £314,049.60 | 10.59% | 31.49% | 5.55% | 0.3256 |
+| Need Attention | 632 | £222,186.02 | 1.86% | 16.41% | 0.27% | 0.2472 |
+| New Customers | 359 | £105,160.55 | 2.21% | 18.41% | 0.56% | 0.2759 |
+
+Champions are concentrated (top 10% hold 55.15% of Champion revenue; Gini 0.622), whereas At Risk is broad-based (top 10% hold 13.77%; Gini 0.116). Full outputs: `reports/customer_concentration.csv`, `reports/segment_concentration.csv`, `reports/concentration_sensitivity.csv`, and `reports/figures/08_customer_concentration.png`.
 
 ### Returns by segment
 
 | Segment | Customers | Gross sales | Returns value | Aggregate return rate | Mean customer return rate |
 |---|---:|---:|---:|---:|---:|
-| Champions | 1,255 | £11,700,375.56 | −£431,080.27 | 3.68% | 2.5% |
-| Loyal Customers | 1,133 | £2,591,256.54 | −£73,429.57 | 2.83% | 2.3% |
-| Can't Lose Them | 390 | £1,289,571.60 | −£84,454.01 | 6.55% | 3.2% |
-| At Risk | 461 | £405,198.39 | −£11,758.44 | 2.90% | 2.2% |
-| Hibernating | 1,348 | £350,306.57 | −£9,418.40 | 2.69% | 2.0% |
-| Promising | 263 | £292,256.93 | −£2,675.49 | 0.92% | 1.0% |
-| Need Attention | 633 | £238,680.29 | −£14,156.94 | 5.93% | 3.7% |
-| New Customers | 353 | £105,655.65 | −£1,321.62 | 1.25% | 1.0% |
+| Champions | 1,247 | £11,491,541.23 | −£291,075.56 | 2.53% | 2.01% |
+| Loyal Customers | 1,130 | £2,515,689.41 | −£57,375.27 | 2.28% | 1.83% |
+| Can't Lose Them | 394 | £1,325,750.66 | −£71,765.64 | 5.41% | 2.79% |
+| At Risk | 461 | £400,534.99 | −£9,806.26 | 2.45% | 1.90% |
+| Hibernating | 1,341 | £347,136.00 | −£7,657.60 | 2.21% | 1.81% |
+| Promising | 267 | £317,079.92 | −£3,030.32 | 0.96% | 1.07% |
+| Need Attention | 632 | £309,147.68 | −£86,961.66 | 28.13% | 3.25% |
+| New Customers | 359 | £274,879.52 | −£169,718.97 | 61.74% | 1.22% |
+
+Aggregate return rates are dominated by a few very large, almost fully cancelled orders in the low-value segments. Across segments, aggregate returns are 2.49% of gross sales for Champions + Loyal Customers versus 14.42% for Hibernating + Need Attention. At customer level, 64.8% of high-value customers have at least one return versus 17.0% of low-value customers (high-value customers buy more often), and mean customer return rates are 1.93% versus 2.27%. Returns are netted in Monetary; Recency and Frequency use positive invoices only.
 
 ### Statistical tests (descriptive)
 
 | Test | nA | nB | Median A | Median B | p (two-sided) | Cliff's δ |
 |---|---:|---:|---:|---:|---:|---:|
-| Champions vs Loyal — Monetary | 1,255 | 1,133 | £3,933.83 | £1,322.88 | 6.17e-178 | +0.673 |
-| Champions vs Loyal — Frequency | 1,255 | 1,133 | 11 | 5 | 3.97e-206 | +0.723 |
-| Champions vs Loyal — Recency | 1,255 | 1,133 | 16 | 66 | 6.72e-177 | −0.671 |
-| Return rate — Champions+Loyal vs Hibernating+Need Attention | 2,388 | 1,981 | 1.00% | 0.00% | 8.36e-147 | +0.412 |
+| Champions vs Loyal — Monetary | 1,247 | 1,130 | £3,911.28 | £1,321.74 | 5.04e-179 | +0.677 |
+| Champions vs Loyal — Frequency | 1,247 | 1,130 | 11 | 5 | 8.30e-209 | +0.729 |
+| Champions vs Loyal — Recency | 1,247 | 1,130 | 16 | 66 | 3.68e-175 | −0.669 |
+| Return rate — Champions+Loyal vs Hibernating+Need Attention | 2,377 | 1,973 | 1.00% | 0.00% | 7.94e-144 | +0.406 |
 
-Segments are defined from the same R/F/M scores being compared, so the first three tests confirm separation, not a causal effect. The return-rate test uses customer-level `|ReturnsValue| / GrossMonetary`, which is not part of the R/F score definitions, but it is dominated by whether a customer has any return at all: 66.3% of Champions + Loyal Customers have at least one return versus 17.7% of Hibernating + Need Attention. Aggregate return rates are similar (3.53% vs 4.00%), and mean customer return rates are 2.38% vs 2.57%, so customer-level significance reflects purchase frequency rather than worse return behaviour in the core.
+Segments are defined from the same R/F/M scores being compared, so the first three tests confirm separation, not a causal effect. The return-rate test uses customer-level `|ReturnsValue| / GrossMonetary`, which is not part of the R/F score definitions, but it is dominated by whether a customer has any return at all: 64.8% of Champions + Loyal Customers have at least one return versus 17.0% of Hibernating + Need Attention. Aggregate return rates are 2.49% versus 14.42% in the other direction, and mean customer return rates are 1.93% versus 2.27%, so customer-level significance reflects purchase frequency rather than worse return behaviour in the core.
 
 ### Sensitivity analysis
 
 | Scenario | Scored customers | Net revenue | Top-2 revenue share | Pool customers | Pool revenue | Pool revenue share | Same segment as primary |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **Primary:** exclude 25 extreme rows, net returns, quintile cut-offs | 5,836 | £16,345,006.78 | 84.35% | 851 | £1,598,557.54 | 9.78% | 100.0% |
-| Keep 25 extreme rows as valid wholesale orders | 5,838 | £16,382,628.04 | 84.43% | 852 | £1,602,002.88 | 9.78% | 100.0% |
-| Winsorize at 3×IQR fences (old style; 57,417 rows clipped) | 5,825 | £12,751,670.43 | 82.86% | 848 | £1,327,918.41 | 10.41% | 95.5% |
-| Ignore returns (gross Monetary) | 5,878 | £17,296,366.35 | 82.77% | 861 | £1,831,909.05 | 10.59% | 98.0% |
-| Shift quantile cut-offs −0.03 | 5,836 | £16,345,006.78 | 83.26% | 1,055 | £1,864,437.08 | 11.41% | 89.4% |
-| Shift quantile cut-offs +0.03 | 5,836 | £16,345,006.78 | 85.23% | 672 | £1,344,420.84 | 8.23% | 90.6% |
+| **Primary:** exclude non-product lines and 25 extreme rows, net returns, quintile cut-offs | 5,831 | £16,284,368.13 | 83.88% | 855 | £1,644,713.75 | 10.10% | 100.0% |
+| Include non-product adjustment lines (old base) | 5,836 | £16,345,006.78 | 84.35% | 851 | £1,598,557.54 | 9.78% | 98.7% |
+| Keep 25 extreme rows as valid wholesale orders | 5,832 | £16,360,309.88 | 84.00% | 856 | £1,648,159.09 | 10.07% | 99.9% |
+| Winsorize at 3×IQR fences (old style; 54,507 rows clipped) | 5,816 | £12,693,264.71 | 82.41% | 851 | £1,346,654.56 | 10.61% | 95.5% |
+| Ignore returns (gross Monetary) | 5,852 | £16,988,839.81 | 82.48% | 861 | £1,808,699.62 | 10.65% | 98.6% |
+| Shift quantile cut-offs −0.03 | 5,831 | £16,284,368.13 | 82.77% | 1,059 | £1,911,961.97 | 11.74% | 89.3% |
+| Shift quantile cut-offs +0.03 | 5,831 | £16,284,368.13 | 84.74% | 676 | £1,391,938.86 | 8.55% | 90.9% |
 
 Reading:
 
-- Excluding the 25 flagged rows is a small, conservative choice: keeping them adds £37,621 to scored revenue and moves no customer to a different segment.
-- Winsorizing clips 57,417 lines and lowers revenue by £3.59M versus primary, which is why it is not used.
-- Ignoring returns scores 42 more customers and changes 2.0% of segment assignments; the headline direction is unchanged.
-- Shifting every quintile boundary by ±0.03 keeps 89.4–90.6% of customers in the same segment; the pool moves between 672 and 1,055 customers.
+- **Include non-product lines (old base):** adding the 3,746 non-product lines back (net −£67,363.00) changes the scored base to 5,836 customers and £16,345,006.78, top-2 share to 84.35%, and the pool to 851 / £1,598,557.54 (9.78%); 98.7% of customers keep their primary segment. Those lines are not merchandise, so the primary analysis excludes them even though net revenue is slightly lower without them.
+- **Keep the 25 extreme rows:** scored revenue becomes £16,360,309.88 (+£75,941.75), top-2 share 84.00%, and 99.9% of customers keep their primary segment; the flagged rows carry only 0.460% of gross product sales.
+- **Winsorize at fences (old style):** clips 54,507 rows above either fence and reports £12,693,264.71 — £3,591,103.42 less than the primary base, with 95.5% of customers in the same segment. Capping is not used.
+- **Ignore returns:** 5,852 scored customers, gross revenue £16,988,839.81, top-2 share 82.48%, pool 861 / £1,808,699.62 (10.65%); 98.6% stay in the same segment as primary.
+- **Shift every quantile boundary by ±0.03:** 89.3–90.9% of customers keep their segment, top-2 revenue share moves to 82.77–84.74%, and the pool moves to 676–1,059 customers (£1,391,938.86–£1,911,961.97). The direction of the headline is stable; the exact pool size depends on where the quintile lines fall.
+
+Full table: `reports/sensitivity_analysis.csv`; chart: `reports/figures/07_sensitivity.png`.
 
 ### Category revenue
 
 | Category | Net revenue | Share |
 |---|---:|---:|
-| Bags & Storage | £3,795,588.80 | 23.41% |
-| Kitchen & Dining | £2,656,043.09 | 16.38% |
-| Other / Uncategorised | £2,650,992.92 | 16.35% |
-| Home Decor | £2,638,291.17 | 16.27% |
-| Candles & Holders | £1,381,842.17 | 8.52% |
-| Stationery & Craft | £1,286,018.57 | 7.93% |
-| Christmas & Seasonal | £780,418.22 | 4.81% |
-| Toys & Games | £639,540.34 | 3.94% |
-| Garden & Outdoor | £382,818.10 | 2.36% |
+| Bags & Storage | £3,795,588.80 | 23.32% |
+| Other / Uncategorised | £2,718,319.34 | 16.70% |
+| Kitchen & Dining | £2,656,043.09 | 16.32% |
+| Home Decor | £2,638,327.75 | 16.21% |
+| Candles & Holders | £1,381,842.17 | 8.49% |
+| Stationery & Craft | £1,286,018.57 | 7.90% |
+| Christmas & Seasonal | £780,418.22 | 4.79% |
+| Toys & Games | £639,540.34 | 3.93% |
+| Garden & Outdoor | £382,818.10 | 2.35% |
 
-Categories are keyword-based and include non-product adjustment descriptions (for example postage and manual adjustments) in "Other / Uncategorised"; they are descriptive, not a curated merchandise hierarchy. Full lists are in `reports/category_revenue.csv`.
+Categories are keyword-based on product descriptions; non-product adjustment lines have already been excluded, so "Other / Uncategorised" contains only product descriptions that match no keyword rule. They are descriptive, not a curated merchandise hierarchy. Full list: `reports/category_revenue.csv`.
 
 ### Country revenue (top 10)
 
 | Country | Net revenue | Share |
 |---|---:|---:|
-| United Kingdom | £13,410,266.98 | 82.72% |
-| EIRE | £568,074.96 | 3.50% |
-| Netherlands | £548,330.70 | 3.38% |
-| Germany | £411,959.16 | 2.54% |
-| France | £320,046.26 | 1.97% |
-| Australia | £165,679.42 | 1.02% |
-| Switzerland | £98,779.41 | 0.61% |
-| Spain | £91,013.44 | 0.56% |
-| Sweden | £87,421.52 | 0.54% |
-| Denmark | £64,459.59 | 0.40% |
+| United Kingdom | £13,587,482.83 | 83.47% |
+| EIRE | £562,142.35 | 3.45% |
+| Netherlands | £546,095.43 | 3.35% |
+| Germany | £374,573.51 | 2.30% |
+| France | £291,736.57 | 1.79% |
+| Australia | £165,517.15 | 1.02% |
+| Switzerland | £92,294.41 | 0.57% |
+| Spain | £84,811.56 | 0.52% |
+| Sweden | £84,071.17 | 0.52% |
+| Denmark | £63,355.59 | 0.39% |
 
 The UK dominates, so country-level comparisons outside the UK rest on small bases. Full table: `reports/country_revenue.csv`.
 
 ### Monthly net revenue and active customers
 
-Monthly net revenue averages £648,462.14 (median £573,112.32), ranges from £339,554.93 (2011-12, a partial month ending 9 December) to £1,126,203.07 (2011-11), with CV 32.7% and a linear trend of +£6,368/month. Calendar-year totals: 2009 (December only) £659,513.10; 2010 £7,880,633.53; 2011 £7,671,406.74. The profile peaks in September–November each year and drops in December/January, consistent with Christmas gift ordering. Full monthly table: `reports/monthly_revenue.csv`.
+Monthly net revenue averages £651,156.66 (median £582,257.88), ranges from £335,992.02 (2011-12, a partial month ending 9 December) to £1,118,077.77 (2010-11), with CV 32.22% and a linear trend of +£5,843/month. Calendar-year totals: 2009 (December only) £657,969.66; 2010 £7,959,396.53; 2011 £7,661,550.19. The profile peaks in October–November of each year and drops in December/January, consistent with Christmas gift ordering; 2011-12 is partial. Full monthly table: `reports/monthly_revenue.csv`.
 
 ### Cohort depth view
 
 Cohorts are the month of first positive purchase. The matrix reports **monthly activity** (share of the cohort buying in month *n*), not cumulative retention; periods beyond the dataset end are blank.
 
-- 25 monthly cohorts, 5,878 customers (from positive sales).
-- 24 cohorts have at least 50 customers (5,850 of 5,878 customers); the 2011-12 cohort has only 28 customers and 9 days of follow-up, so it is excluded from the chart.
-- For cohorts with at least 50 customers, month-1 activity averages 21.2% (range 9.2–35.3%). Across months 1–23 the cohort-average activity stays between 15.0% and 23.2%, so there is no steady monthly decay.
+- 25 monthly cohorts, 5,852 customers (from positive sales).
+- 24 cohorts have at least 50 customers (5,824 of 5,852 customers); the 2011-12 cohort has only 28 customers and 9 days of follow-up, so it is excluded from the chart.
+- For cohorts with at least 50 customers, month-1 activity averages 21.0% (range 9.2–35.0%). Across months 1–23 the cohort-average activity stays between 15.1% and 23.1%, so there is no steady monthly decay — customers pause and return.
 - Full matrix and sizes: `reports/cohort_retention.csv`, `reports/cohort_sizes.csv`; chart `reports/figures/06_cohort_retention.png`.
 
-## 5. Recommendations, margin caveat and break-even response
+## 5. Recommendations, per-order economics and break-even response
 
-**The data has no margin, COGS or campaign history.** All value figures are net revenue, not gross profit. Campaign costs, response rates and the 30% margin illustration below are planning assumptions.
+**The data has no margin, COGS or campaign history.** All value figures are **net revenue, not gross profit**. Campaign costs, planning response rates, margins and order-value assumptions below are planning assumptions.
 
-**Break-even response rate:**
+**Average net order value** is computed per segment from positive invoices (Quantity > 0 on non-cancelled invoices, summed by CustomerID × InvoiceNo): `AvgNetOrderValue = segment net revenue ÷ positive invoices`. It is not trailing customer revenue.
+
+**Break-even incremental response rate** for a one-order response campaign:
 
 ```
-break-even response = cost per treated customer
-                      ÷ (assumed contribution margin × average trailing net revenue per customer)
+break-even incremental response = cost per treated customer
+                                  ÷ (assumed contribution margin × average net order value)
 ```
 
-At 100% margin (no COGS in the data) this is an optimistic lower bound; at a 30% margin the rate is 1/0.3 = 3.33× higher. It also assumes a responding customer returns their full trailing net revenue; if they return less, the true break-even rate is higher.
+This assumes each responding customer places **one** incremental order worth the segment's average net order value (net of returns), not that they return their entire multi-year trailing spend. At 100% margin this is an optimistic lower bound; 50% and 30% margins show how much harder the economics become. Planning responses are **incremental lift over holdout**, not total campaign response.
 
-| Priority | Segment | Customers | Net revenue | Action | Cost / customer | Campaign cost | Planning response | Illustrative value (revenue) | Break-even response (100% margin) | Break-even response (30% margin) |
-|---:|---|---:|---:|---|---:|---:|---|---:|---:|---:|
-| 1 | Can't Lose Them | 390 | £1,205,117.59 | Personal win-back: call/email + £40 credit | £50 | £19,500 | 15% incremental win-back | £180,767.64 | **1.62%** | 5.39% |
-| 1 | At Risk | 461 | £393,439.95 | Automated win-back + £25 credit | £30 | £13,830 | 10% incremental win-back | £39,344.00 | **3.52%** | 11.72% |
-| **Pool** | **Can't Lose Them + At Risk** | **851** | **£1,598,557.54** | **Win-back campaign** | **£39.17 avg** | **£33,330** | **15% / 10%** | **£220,111.63** | **2.09%** | **6.95%** |
-| 2 | Champions | 1,255 | £11,269,295.28 | Loyalty perks, early access, referral asks; no blanket discount | £10 | £12,550 | 5% incremental revenue lift | £563,464.76 | — | — |
-| 3 | Loyal Customers | 1,133 | £2,517,826.97 | Loyalty tier + relevant upsell | £15 | £16,995 | 4% incremental revenue lift | £100,713.08 | — | — |
-| 4 | Promising | 263 | £289,581.44 | Guided second-order recommendation | £10 | £2,630 | 15% second-order response | £43,437.22 | — | — |
-| 4 | New Customers | 353 | £104,334.03 | Welcome series + £10 credit | £15 | £5,295 | 20% second-order response | £20,866.81 | — | — |
-| 5 | Need Attention | 633 | £224,523.35 | Service/returns audit before any paid offer | £0 | £0 | No paid offer until returns understood | £0.00 | — | — |
-| 6 | Hibernating | 1,348 | £340,888.17 | Low-cost email reactivation only | £5 | £6,740 | 3% reactivation | £10,226.65 | — | — |
+| Priority | Segment | Customers | Net revenue | Action | Cost / customer | Campaign cost | Planning incremental response | Avg net order value | Planning value (revenue) | Break-even response 100% / 50% / 30% margin | Margin needed at planned response |
+|---:|---|---:|---:|---|---:|---:|---|---:|---:|---|---:|
+| 1 | Can't Lose Them | 394 | £1,253,985.02 | Personal win-back: call/email + £40 credit | £50 | £19,700 | 15% vs holdout | £495.45 | £29,281.09 | **10.09%** / 20.18% / 33.64% | 67.3% |
+| 1 | At Risk | 461 | £390,728.73 | Automated win-back + £25 credit | £30 | £13,830 | 10% vs holdout | £290.29 | £13,382.37 | **10.33%** / 20.67% / 34.45% | 103.3% |
+| **1** | **Pool combined** | **855** | **£1,644,713.75** | **Win-back campaign** | **£39.22 avg** | **£33,530** | **15% / 10% vs holdout** | **£424.22** | **£42,663.46** | **9.24%** / 18.49% / 30.81% | **78.6%** |
+| 2 | Champions | 1,247 | £11,200,465.67 | Loyalty perks, early access, referral asks; no blanket discount | £10 | £12,470 | 5% revenue lift vs holdout | £517.80 | £560,023.28 | — | — |
+| 3 | Loyal Customers | 1,130 | £2,458,314.14 | Loyalty tier + relevant upsell | £15 | £16,950 | 4% revenue lift vs holdout | £360.35 | £98,332.57 | — | — |
+| 4 | Promising | 267 | £314,049.60 | Guided second-order recommendation | £10 | £2,670 | 15% second-order vs holdout | £662.55 | £26,535.13 | 1.51% / 3.02% / 5.03% | 10.1% |
+| 4 | New Customers | 359 | £105,160.55 | Welcome series + £10 credit | £15 | £5,385 | 20% second-order vs holdout | £206.60 | £14,833.88 | 7.26% / 14.52% / 24.20% | 36.3% |
+| 5 | Need Attention | 632 | £222,186.02 | Service/returns audit before any paid offer | £0 | £0 | No paid offer | £139.74 | £0.00 | — | — |
+| 6 | Hibernating | 1,341 | £339,478.40 | Low-cost email reactivation only | £5 | £6,705 | 3% reactivation vs holdout | £204.51 | £8,227.44 | 2.44% / 4.89% / 8.15% | 81.5% |
 
-Break-even figures apply only to the win-back campaign rows; the other segments are priorities rather than a single response campaign. Full table: `reports/recommendations.csv`.
+Planning value uses `treated customers × planning incremental response × average net order value` for response campaigns (one extra order per responder). The two loyalty-lift rows use `trailing net revenue × lift` instead because they are not one-order response campaigns. For the combined pool row, break-even response assumes a uniform response across the pool at average cost (£39.22) and average order value (£424.22); "margin needed at planned response" uses the actual 15% / 10% mix.
 
-**Priority reasoning:** the core (Champions + Loyal Customers) already produces 84.4% of revenue from recent, frequent buyers, so protect it with low-cost loyalty perks rather than discounts. The at-risk pool is the only block that combines material revenue (£1.60M) with lapsed behaviour (all 851 past 180 days); a personal win-back for Can't Lose Them and a cheaper automated one for At Risk fit the economics. Need Attention's 5.93% aggregate return rate makes a service/returns audit more sensible than a paid offer, and Hibernating's low value supports email-only reactivation.
+**Pool economics at a 30% margin:** planning incremental revenue of £42,663 gives £12,799 of contribution against £33,530 of campaign cost — a net **−£20,731**, so the plan does **not** pay back at 30% margin. The contribution margin needed to break even at the planned response is **67.3%** for Can't Lose Them and **103.3%** for At Risk (above 100% means At Risk's 10% planned response cannot break even even with zero COGS, since its 100%-margin break-even response is 10.33%). These are tests to run with own unit economics, not forecasts. Full table: `reports/recommendations.csv`.
+
+### Break-even sensitivity grid
+
+Each cell is the break-even incremental response rate (%) at that margin and order-value multiplier. The base row is the observed average net order value; 0.75× and 1.25× test a ±25% miss. Full grid (all segments): `reports/breakeven_sensitivity.csv`.
+
+| Segment | Order-value multiplier | Assumed net order value | 100% margin | 50% margin | 30% margin |
+|---|---:|---:|---:|---:|---:|
+| Pool combined | 0.75× | £318.17 | 12.33% | 24.65% | 41.09% |
+| Pool combined | 1.00× | £424.22 | 9.24% | 18.49% | 30.81% |
+| Pool combined | 1.25× | £530.28 | 7.40% | 14.79% | 24.65% |
+| Can't Lose Them | 0.75× | £371.59 | 13.46% | 26.91% | 44.85% |
+| Can't Lose Them | 1.00× | £495.45 | 10.09% | 20.18% | 33.64% |
+| Can't Lose Them | 1.25× | £619.31 | 8.07% | 16.15% | 26.91% |
+| At Risk | 0.75× | £217.72 | 13.78% | 27.56% | 45.93% |
+| At Risk | 1.00× | £290.29 | 10.33% | 20.67% | 34.45% |
+| At Risk | 1.25× | £362.86 | 8.27% | 16.54% | 27.56% |
+
+The 20% incremental-response sizing scenario (20% of the 855 pool customers placing one order at the £424.22 average net order value) is worth **£72,542** in net revenue — scenario arithmetic, not a forecast, and much smaller than a trailing-revenue percentage would imply.
+
+**Priority reasoning:** the core (Champions + Loyal Customers) already produces 83.9% of revenue from 40.8% of customers who are recent, frequent buyers, so protect it with low-cost loyalty perks rather than discounts. The at-risk pool is the only block that combines material revenue (£1.64M, 10.1%) with lapsed behaviour (all 855 past 180 days); a personal win-back for Can't Lose Them and a cheaper automated one for At Risk fit the economics, subject to the holdout test. Need Attention's 28.13% aggregate return rate (driven by a very small number of near-cancelled orders; mean customer return rate is 3.25%) makes a service/returns audit more sensible than a paid offer, and Hibernating's low value supports email-only reactivation.
 
 ### Holdout design and power
 
-- **Design:** stratified 50/50 randomisation inside the pool — Can't Lose Them 195 treated / 195 holdout; At Risk 231 treated / 230 holdout; total 426 treated / 425 holdout. Treatment cost: 195 × £50 + 231 × £30 = **£16,680**. Holdout receives business as usual.
+- **Design:** stratified 50/50 randomisation inside the pool — Can't Lose Them 197 treated / 197 holdout; At Risk 231 treated / 230 holdout; total 428 treated / 427 holdout. Treatment cost: 197 × £50 + 231 × £30 = **£16,780**. Holdout receives business as usual.
 - **Primary metric:** incremental net revenue per customer over the next 12 weeks (treated − holdout), pre-registered before launch. **Secondary:** reactivation rate (any positive order), orders per customer, return rate.
 - **Decision rule:** roll out only if the treated–holdout difference is positive and large enough to justify the campaign; if the confidence interval is too wide, extend the window or test in a larger population rather than declaring success.
-- **Power (binary reactivation, 10% baseline, two-sided α = 0.05, 80% power):** with 425 per arm the minimum detectable absolute lift is about **6.6 percentage points**; detecting a 10-point lift (10% → 20%) needs **199 per arm**; a 5-point lift (10% → 15%) needs **686 per arm**; 5% → 10% needs **435 per arm**.
-- **Power (continuous 12-week revenue):** using the pool's observed trailing net-revenue standard deviation (£3,685.92) as a proxy, the minimum detectable difference is about **£708 per customer** (≈38% of the £1,878.45 pool mean). This is a planning approximation, not a guarantee.
+- **Power (binary reactivation, 10% baseline, two-sided α = 0.05, 80% power):** with 427 per arm the minimum detectable absolute lift is about **6.6 percentage points**; detecting a 10-point lift (10% → 20%) needs **199 per arm**; a 5-point lift (10% → 15%) needs **686 per arm**; 5% → 10% needs **435 per arm**.
+- **Power (continuous 12-week revenue):** using the pool's observed trailing net-revenue standard deviation (£3,759.68) as a proxy, the minimum detectable difference is about **£720 per customer** (roughly 37% of the £1,923.64 pool mean). This is a planning approximation, not a guarantee.
 
 ### Reproducibility
 
 ```bash
 python src/download_data.py                                  # rebuild data/raw/online_retail_ii.csv.gz from UCI
 python src/generate_data.py                                  # rebuild data/test_data/online_retail_ii_synthetic.csv
-python -m pytest -q                                          # 25 tests: synthetic exact-answer + real-data regression
+python -m pytest -q                                          # 30 tests: synthetic exact-answer + real-data regression
 python -m jupyter nbconvert --to notebook --execute --inplace notebooks/01_rfm_segmentation.ipynb
 ```
 
-Generated locally and gitignored (large intermediate): `data/processed/online_retail_ii_cleaned.csv`. Committed outputs regenerated by the notebook: `data/processed/rfm_customer_segments.csv`, `reports/*.csv`, `reports/cleaning_log.txt` and `reports/figures/*.png`.
+Generated locally and gitignored (large intermediate): `data/processed/online_retail_ii_cleaned.csv`. Committed outputs regenerated by the notebook: `data/processed/rfm_customer_segments.csv`, `reports/*.csv`, `reports/cleaning_log.txt` and `reports/figures/*.png`, including `non_product_exclusions.csv`, `customer_concentration.csv`, `segment_concentration.csv`, `concentration_sensitivity.csv`, `segment_order_values.csv` and `breakeven_sensitivity.csv`.
 
 ## 6. Limitations
 
 - **One retailer, one period:** results describe a single UK online gift retailer in 2009–2011, including its wholesale customers and seasonality; they are not universal retail laws.
-- **No margin:** all values are net revenue; break-even response rates use 100% margin as an optimistic bound and a 30% illustration. Replace with real COGS, fulfilment and campaign costs.
-- **Outlier choice:** excluding rows extreme on both axes is a judgement call. It removes 0.45% of gross sales here, and sensitivity shows keeping them barely changes results; winsorizing changes far more rows and is not used.
-- **Returns:** netted at customer level because returns are not reliably matched to original invoices. Recency and Frequency use positive invoices only; 42 net-negative customers are excluded from scoring and reported separately.
-- **Relative scores:** quintiles depend on the population; shifting boundaries by ±0.03 moves the pool from 672 to 1,055 customers. No time-based out-of-sample validation.
+- **Non-product exclusion is a judgement call:** we remove explicit non-merchandise codes and two service descriptions (3,746 lines, net −£67,363.00 in this dataset). Non-standard codes that are real products (for example `SP1002`) are kept. Including the excluded lines changes segment membership for about 1.3% of customers but contaminates product revenue, Frequency and category shares; the sensitivity table quantifies the old base.
+- **No margin:** all values are net revenue; break-even response uses one incremental order worth average net order value at 100% / 50% / 30% margins, with a ±25% order-value grid. Replace with real COGS, fulfilment and campaign costs.
+- **Outlier choice:** excluding rows extreme on both axes is a judgement call. It removes 0.460% of gross product sales here, and sensitivity shows keeping them barely changes results; winsorizing changes far more rows and is not used.
+- **Returns:** netted at customer level because returns are not reliably matched to original invoices. Recency and Frequency use positive invoices only; 21 net-negative customers are excluded from scoring and reported separately.
+- **Concentration is descriptive:** top-X% shares, Gini, HHI and trimmed segment shares are computed on scored customers and trim mechanically by Monetary, which is also a scoring input. They show how much the headline depends on large accounts, not why those accounts are large.
+- **Relative scores:** quintiles depend on the population; shifting boundaries by ±0.03 moves the pool from 676 to 1,059 customers. No time-based out-of-sample validation.
 - **Descriptive tests:** segment tests confirm score separation, not causation; the return-rate test is dominated by whether a customer has any return.
 - **Cohort view:** monthly activity is not cumulative retention; later cohorts have short observed windows and unobserved cells are blank.
-- **Campaign assumptions:** costs and response rates are planning assumptions; validate with the randomised holdout before rollout.
+- **Campaign assumptions:** costs, response rates and margin scenarios are planning assumptions; validate with the randomised holdout before rollout.

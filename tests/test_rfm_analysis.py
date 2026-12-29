@@ -384,7 +384,7 @@ def test_statistical_tests_are_reported_with_effect_sizes(scored: pd.DataFrame) 
 
 def test_sensitivity_analysis_scenarios(raw: pd.DataFrame, scored: pd.DataFrame) -> None:
     sens = ra.sensitivity_analysis(raw).set_index("Scenario")
-    assert len(sens) == 6
+    assert len(sens) == 7
     assert sens.index[0].startswith("Primary")
     primary = sens.iloc[0]
     assert primary["CustomersScored"] == 496
@@ -392,6 +392,12 @@ def test_sensitivity_analysis_scenarios(raw: pd.DataFrame, scored: pd.DataFrame)
     assert primary["Top2RevenueSharePct"] == pytest.approx(43.77, abs=0.01)
     assert primary["AtRiskPoolRevenue"] == pytest.approx(1_101_173.12, abs=0.01)
     assert primary["SameSegmentAsPrimaryPct"] == pytest.approx(100.0)
+
+    # The synthetic fixture has no non-product lines, so adding them changes nothing.
+    include_np = sens.loc[sens.index.str.startswith("Include non-product")]
+    assert include_np["CustomersScored"].iloc[0] == 496
+    assert include_np["NetRevenue"].iloc[0] == pytest.approx(3_990_724.77, abs=0.01)
+    assert include_np["SameSegmentAsPrimaryPct"].iloc[0] == pytest.approx(100.0)
 
     keep = sens.loc[sens.index.str.startswith("Keep 46")]
     cap = sens.loc[sens.index.str.startswith("Winsorize")]
@@ -416,3 +422,127 @@ def test_minimum_detectable_lift_and_sample_size_helper() -> None:
     # To detect a 10pp lift from a 10% baseline at 80% power needs ~199 per arm.
     assert ra.minimum_detectable_lift(0.10, 157) == pytest.approx(0.115, abs=0.002)
     assert ra.minimum_detectable_lift(0.10, 199) == pytest.approx(0.10, abs=0.003)
+
+
+# ---------------------------------------------------------------------------
+# Non-product exclusion, concentration and order-value break-even helpers
+# ---------------------------------------------------------------------------
+def test_non_product_lines_are_excluded_and_reported() -> None:
+    raw = pd.DataFrame({
+        "InvoiceNo": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"],
+        "StockCode": ["PROD-1", "POST", "DOT", "M", "23444", "23574", "SP1002", "D"],
+        "Description": [
+            "BLUE POLKA-DOT JUG", "POSTAGE", "DOTCOM POSTAGE", "Manual",
+            "Next Day Carriage", "PACKING CHARGE", "KID'S CHALKBOARD/EASEL", "Discount",
+        ],
+        "Quantity": [2, 1, 1, 1, 1, 1, 3, 1],
+        "InvoiceDate": pd.to_datetime(["2024-01-01"] * 8),
+        "UnitPrice": [10.0, 5.0, 7.0, 100.0, 15.0, 5.0, 20.0, 1.0],
+        "CustomerID": ["C1", "C1", "C1", "C2", "C3", "C3", "C4", "C5"],
+        "Country": ["United Kingdom"] * 8,
+    })
+
+    audit = ra.non_product_audit(raw)
+    assert audit["Rows"].sum() == 6
+    assert set(audit["StockCode"]) == {"POST", "DOT", "M", "23444", "23574", "D"}
+    assert audit.loc[audit["StockCode"] == "POST", "Rows"].iloc[0] == 1
+    # A non-standard code that is a real product must not be excluded.
+    assert "SP1002" not in set(audit["StockCode"])
+
+    clean, log = ra.clean_data(raw, outlier_policy="drop")
+    assert set(clean["StockCode"]) == {"PROD-1", "SP1002"}
+    assert clean["TotalPrice"].sum() == pytest.approx(20.0 + 60.0)
+    assert any("non-product adjustment rows" in entry for entry in log)
+    assert any("net £133.00" in entry for entry in log)
+
+    kept, kept_log = ra.clean_data(raw, outlier_policy="drop", exclude_non_product=False)
+    assert len(kept) == len(clean) + 6
+    assert kept["TotalPrice"].sum() == pytest.approx(80.0 + 5.0 + 7.0 + 100.0 + 15.0 + 5.0 + 1.0)
+    assert any("Kept 6 non-product adjustment rows" in entry for entry in kept_log)
+
+    kept["TotalPrice"] = kept["Quantity"] * kept["UnitPrice"]
+    with pytest.raises(AssertionError, match="Non-product"):
+        ra.validate_clean_data(kept)
+    ra.validate_clean_data(kept, require_products_only=False)
+
+    # The synthetic fixture has no non-product lines and reports that explicitly.
+    synthetic = ra.load_data(TEST_DATA_PATH)
+    assert ra.non_product_audit(synthetic).empty
+    _, synthetic_log = ra.clean_data(synthetic)
+    assert any("No non-product adjustment rows found" in entry for entry in synthetic_log)
+
+
+def test_concentration_metrics_and_trimming_known_values() -> None:
+    rfm = pd.DataFrame({
+        "CustomerID": [f"C{i}" for i in range(1, 11)],
+        "Monetary": [10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0],
+        "Segment": [
+            "Champions", "Champions", "At Risk", "At Risk",
+            "Hibernating", "Hibernating", "Hibernating", "Hibernating",
+            "Hibernating", "Hibernating",
+        ],
+    })
+    conc = ra.concentration_metrics(rfm)
+    assert conc["Customers"] == 10
+    assert conc["NetRevenue"] == pytest.approx(55.0)
+    assert conc["Top1PctCustomers"] == 1  # ceil(1% of 10) = 1
+    assert conc["Top10PctCustomers"] == 1
+    assert conc["Top10PctRevenueSharePct"] == pytest.approx(10 / 55 * 100, abs=0.01)
+    assert conc["Top20PctRevenueSharePct"] == pytest.approx(19 / 55 * 100, abs=0.01)
+    assert conc["Gini"] == pytest.approx(0.3, abs=1e-9)
+    assert conc["HHI"] == pytest.approx(385 / 55**2 * 10000, abs=0.01)
+    assert conc["CustomersFor50PctRevenue"] == 4
+    assert conc["CustomersFor80PctRevenue"] == 6
+
+    trimmed = ra.concentration_sensitivity(rfm, thresholds=(0.0, 0.1, 0.2)).set_index("TrimmedTopPct")
+    assert trimmed.loc[0.0, "Top2RevenueSharePct"] == pytest.approx(19 / 55 * 100, abs=0.01)
+    assert trimmed.loc[0.0, "PoolRevenueSharePct"] == pytest.approx(15 / 55 * 100, abs=0.01)
+    assert trimmed.loc[10.0, "ExcludedCustomers"] == 1
+    assert trimmed.loc[10.0, "RemainingRevenue"] == pytest.approx(45.0)
+    assert trimmed.loc[10.0, "Top2Revenue"] == pytest.approx(9.0)
+    assert trimmed.loc[10.0, "Top2RevenueSharePct"] == pytest.approx(9 / 45 * 100, abs=0.01)
+    assert trimmed.loc[10.0, "PoolRevenueSharePct"] == pytest.approx(15 / 45 * 100, abs=0.01)
+    assert trimmed.loc[20.0, "ExcludedCustomers"] == 2
+    assert trimmed.loc[20.0, "Top2RevenueSharePct"] == pytest.approx(0.0)
+    assert trimmed.loc[20.0, "PoolRevenueSharePct"] == pytest.approx(15 / 36 * 100, abs=0.01)
+
+    by_seg = ra.segment_concentration(rfm).set_index("Segment")
+    assert by_seg.loc["At Risk", "Top10PctRevenueSharePct"] == pytest.approx(8 / 15 * 100, abs=0.01)
+    assert by_seg.loc["Champions", "Top10PctRevenueSharePct"] == pytest.approx(10 / 19 * 100, abs=0.01)
+    assert by_seg.loc["Hibernating", "LargestCustomerRevenueSharePct"] == pytest.approx(6 / 21 * 100, abs=0.01)
+
+
+def test_order_value_and_breakeven_helpers() -> None:
+    df = _tiny_transactions()
+    rfm_all = ra.compute_rfm(df, net_returns=True).assign(Segment="Test")
+    values = ra.segment_order_values(df, rfm_all).set_index("Segment")
+    # Net revenue 20 + 25 + 100 - 5 = 140 across 6 positive invoices.
+    assert values.loc["Test", "Invoices"] == 6
+    assert values.loc["Test", "NetRevenue"] == pytest.approx(140.0)
+    assert values.loc["Test", "AvgNetOrderValue"] == pytest.approx(140 / 6, abs=0.01)
+    # Gross invoice values: 20, 10, 15, 10, 100, 5 -> median 12.5; net/gross = 140/160.
+    assert values.loc["Test", "MedianGrossOrderValue"] == pytest.approx(12.5)
+    assert values.loc["Test", "MedianNetOrderValue"] == pytest.approx(12.5 * 140 / 160, abs=0.01)
+
+    assert ra.breakeven_response_rate(50, 500) == pytest.approx(0.10)
+    assert ra.breakeven_response_rate(50, 500, margin=0.30) == pytest.approx(1 / 3)
+    assert ra.breakeven_response_rate(0, 500) == pytest.approx(0.0)
+    assert ra.breakeven_margin_at_response(50, 500, 0.15) == pytest.approx(50 / 75)
+    assert ra.breakeven_margin_at_response(30, 300, 0.10) == pytest.approx(1.0)
+    for bad_margin in (0.0, -0.1, 1.1):
+        with pytest.raises(ValueError, match="margin"):
+            ra.breakeven_response_rate(50, 500, margin=bad_margin)
+    with pytest.raises(ValueError, match="expected_order_value"):
+        ra.breakeven_response_rate(50, 0)
+    with pytest.raises(ValueError, match="cost_per_customer"):
+        ra.breakeven_response_rate(-1, 500)
+
+    grid = ra.breakeven_sensitivity(50, 500, margins=(1.0, 0.3), aov_multipliers=(0.5, 1.0))
+    assert len(grid) == 4
+    row = grid.set_index(["AOVMultiplier", "Margin"])
+    assert row.loc[(1.0, 1.0), "BreakevenResponsePct"] == pytest.approx(10.0)
+    assert row.loc[(1.0, 0.3), "BreakevenResponsePct"] == pytest.approx(100 / 3, abs=0.01)
+    assert row.loc[(0.5, 0.3), "BreakevenResponsePct"] == pytest.approx(200 / 3, abs=0.01)
+    assert row.loc[(1.0, 1.0), "RequiredOrdersPer1000Treated"] == pytest.approx(100.0)
+    with pytest.raises(ValueError, match="aov_multipliers"):
+        ra.breakeven_sensitivity(50, 500, aov_multipliers=(0.0,))
