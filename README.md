@@ -10,11 +10,9 @@
   </a>
 </p>
 
-**Data:** the **real UCI Online Retail II** dataset (Chen, 2012) — 1,067,371 invoice lines from a UK online gift retailer, 2009-12-01 to 2011-12-09 — rebuilt from the UCI workbook by [`src/download_data.py`](src/download_data.py). The synthetic file in `data/test_data/` is kept only as deterministic test data for the automated tests.
+**Data:** the **real UCI Online Retail II** dataset (Chen, 2012) — 1,067,371 invoice lines from a UK online gift retailer, 2009-12-01 to 2011-12-09 — rebuilt from the UCI workbook by [`src/download_data.py`](src/download_data.py). The synthetic file in `data/test_data/` is kept only for deterministic tests.
 
-> **Non-product lines removed first.** We exclude **3,746 non-product adjustment/service/test lines** (14 codes; gross £307,526.55, returns −£374,889.55, net −£67,363.00) before the outlier audit so postage (`POST`, `DOT`), carriage (`C2`, `23444`), manual adjustments (`M`), discounts (`D`), charges (`23574`), bank charges, sample pads, commission, adjustments and test entries cannot inflate product revenue, Frequency, Monetary or segment membership. Non-standard codes that are real products (for example `SP1002`, KID'S CHALKBOARD/EASEL) are kept. Full table: [`reports/non_product_exclusions.csv`](reports/non_product_exclusions.csv).
->
-> **Outlier exclusion, in one sentence.** On the remaining product lines we exclude **25 extreme rows** that exceed the 3×IQR upper fences on **both** Quantity (>42) and UnitPrice (>£11.25); they carry **£78,437.91 (0.46% of gross product sales value)**. The non-product exclusion, outlier rule and return rule are shared with the [companion cohort repository](https://github.com/alirezz2030/cohort-customer-analysis), so both product analyses use the same 5,875-customer cleaned product base.
+> **Cleaning in one sentence.** We remove **3,746 explicit non-product adjustment/service/test lines** (net −£67,363.00; [audit](reports/non_product_exclusions.csv)) and then **25 extreme product rows** above both 3×IQR upper fences (**£78,437.91, 0.46% of gross product sales**); returns are kept and netted. These non-product, outlier and return rules are shared with the [companion cohort repository](https://github.com/alirezz2030/cohort-customer-analysis), so both analyses use the same 5,875-customer cleaned product base.
 
 <p align="center">
   <img src="reports/figures/01_segment_value.png" width="900" alt="Net revenue by RFM segment: Champions and Loyal Customers earn most of the revenue" />
@@ -31,19 +29,18 @@
 
 ## Finding
 
-**On the real 2009–2011 ledger, product lines only, 2,377 Champions + Loyal Customers (40.8% of 5,831 scored customers) earn £13.66M — 83.9% of £16.28M scored net revenue.** The lapsed high-value pool of **855 Can't Lose Them + At Risk customers (14.7%) holds £1.64M (10.1%)**; a 20% incremental-response sizing scenario (20% of the pool placing one order at the £424.22 average net order value) is worth about **£72,542** in net revenue (arithmetic, not a forecast). All 855 pool customers have been inactive for more than 180 days (median recency 378 days), making this the clearest retention target.
+**On the real 2009–2011 ledger, product lines only, 2,377 Champions + Loyal Customers (40.8% of 5,831 scored customers) earn £13.66M — 83.9% of £16.28M scored net revenue.** The lapsed high-value pool of **855 Can't Lose Them + At Risk customers (14.7%) holds £1.64M (10.1%)**; all 855 have been inactive for more than 180 days (median recency 378 days).
 
-- **Scoring base:** 5,852 customers have at least one positive product sale; 5,831 have positive net Monetary after returns and are scored. The other 21 (net −£4,046) are reported separately. Returns reduce gross product sales of £16.99M by £0.71M (4.18%) to £16.28M net (£16,278,916.38 across the cleaned file; scored customers account for £16,284,368.13).
-- **Whale dependence is material but does not erase the pool:** the top 1% / 5% / 10% of scored customers earn **31.1% / 51.0% / 63.1%** of scored revenue (Gini 0.735, HHI 42.7; 275 customers — 4.72% — produce half the revenue). After trimming the top 10% (584 customers, 63.1% of revenue), the Champions + Loyal share falls from 83.9% to **65.3%** while the at-risk pool rises from 10.1% to **19.0%** and still holds **£1.14M** across 820 customers. Champions are concentrated (top 10% = 55.2% of Champion revenue, Gini 0.622); At Risk is broad-based (top 10% = 13.8%, Gini 0.116).
-- **Robustness:** including the 3,746 non-product lines (old base) changes segment membership for 1.3% of customers and lifts top-2 share to 84.4%. Keeping the 25 extreme product rows adds £75,942 (top-2 share 84.0% vs 83.9%; 99.9% keep their segment). Ignoring returns changes 1.4% of segments; shifting every quintile cut-off by ±0.03 keeps 89.3–90.9% of customers in the same segment.
-- **Returns are not a core problem, but netting creates outliers:** aggregate returns are 2.49% of gross sales for Champions + Loyal Customers versus 14.42% for Hibernating + Need Attention, the latter driven by a few very large near-cancelled orders. At customer level, 64.8% of high-value customers have at least one return versus 17.0% of low-value customers, largely because they buy more often; mean customer return rates are 1.93% vs 2.27%.
-- **Seasonality is real:** monthly net revenue averages £651K (CV 32.2%) with a November 2010 peak; the UK is 83.5% of revenue. Category shares and the full tables are in [`docs/METHODS.md`](docs/METHODS.md).
+- **Scoring base:** 5,852 customers have a positive product sale; 5,831 have positive net Monetary after returns and are scored. The other 21 (net −£4,046) are reported separately. Returns reduce gross product sales of £16.99M by £0.71M (4.18%) to £16.28M net.
+- **Concentration and returns:** revenue is whale-dependent but the at-risk pool is broad-based — trimming the top 10% of customers leaves **£1.14M across 820 pool customers**. Aggregate returns are modest for the high-value core (2.49% vs 14.42% for Hibernating + Need Attention, where a few large cancellations dominate). Seasonality is real (monthly net revenue averages £651K, CV 32.2%, November 2010 peak). Full tables and robustness checks are in [`docs/METHODS.md`](docs/METHODS.md).
 
 ## Recommendation
 
-**Start with a randomised holdout win-back test on the at-risk pool, not a blanket discount.** The planning actions cost £33,530 for all 855 pool customers (£39.22 average); split 428 treated / 427 holdout (197/197 Can't Lose Them, 231/230 At Risk), budget £16,780 for the treated arm, and measure **12-week incremental net revenue** versus holdout. The pilot can detect a ~6.6 percentage-point lift in a 10% reactivation baseline (80% power); a 5-point lift would need ~686 per arm, so the pool is a guardrail against blind rollout, not proof of a small effect.
+**Test the Can't Lose Them arm first; At Risk would need a 103% margin.** At the planning assumptions, Can't Lose Them breaks even at 10.09% incremental response with a 100% margin and needs a 67.3% margin at its 15% planning response. At Risk breaks even at 10.33% even with a 100% margin — above its 10% planning response — so it needs a 103.3% margin and should not get a funded paid win-back on these assumptions. Do not use a blanket discount.
 
-**Recommendations table — the data has no margin.** All value figures are **net revenue, not gross profit**. The dataset has no COGS, margin or campaign history; campaign costs and response rates are planning assumptions. For response campaigns, **break-even incremental response = cost per treated customer ÷ (assumed contribution margin × average net order value)**, where average net order value is segment net revenue ÷ its positive invoices. It assumes one extra order per responder, not a returning customer's entire trailing spend. Planning responses are **incremental lift over holdout**.
+**Pilot:** randomise **197 treated / 197 holdout** Can't Lose Them customers, budget **£9,850** for treatment (197 × £50), and measure **12-week incremental net revenue** versus holdout. With 197 per arm the pilot can detect roughly a 10-point lift in a 10% reactivation baseline (80% power); a 5-point lift would need ~686 per arm. The full-pool option and power details are in [`docs/METHODS.md`](docs/METHODS.md).
+
+**The data has no margin or COGS.** All values are **net revenue, not gross profit**; campaign costs and responses are planning assumptions. Break-even incremental response = cost per treated customer ÷ (assumed contribution margin × average net order value), assuming one extra order per responder. Planning responses are **incremental lift over holdout**.
 
 | Priority | Segment (customers) | Action | Cost / customer | Planning incremental response | Avg net order value | Break-even response (100% / 30% margin) | Margin needed at planned response |
 |---:|---|---|---:|---:|---:|---:|---:|
@@ -57,9 +54,7 @@
 | 5 | Need Attention (632) | Service/returns audit before any paid offer | £0 | No paid offer | £139.74 | — | — |
 | 6 | Hibernating (1,341) | Low-cost email reactivation only | £5 | 3% | £204.51 | 2.44% / 8.15% | 81.5% |
 
-For the combined pool row, break-even response assumes a uniform response across the pool at the average cost (£39.22) and average order value (£424.22); the margin needed at planned response uses the actual 15% / 10% mix. Break-even figures in the other rows apply only to one-order response campaigns; Champions and Loyal Customers are revenue-lift priorities, not single-response campaigns.
-
-The 15% / 10% planning responses generate £29,281 + £13,382 = **£42,663** of planning incremental net revenue. At a 30% margin that is only **£12,799** of contribution against **£33,530** of campaign cost — a net **−£20,731** — so the plan does **not** pay back at 30% margin and needs about a **78.6%** contribution margin to break even. With order value 25% lower, the pool's break-even response rises to 12.33% (100% margin) / 41.09% (30% margin); with order value 25% higher it falls to 7.40% / 24.65%. These are tests to run with your own unit economics, not forecasts.
+The combined pool would need a 78.6% margin at planning responses; at 30% it loses £20,731. Break-even grid, order-value ±25% sensitivity, holdout design and robustness checks are in [`docs/METHODS.md`](docs/METHODS.md).
 
 ## How to run
 
@@ -76,11 +71,11 @@ python -m pytest -q
 python -m jupyter nbconvert --to notebook --execute --inplace notebooks/01_rfm_segmentation.ipynb
 ```
 
-The notebook clones and runs in Colab via the badge above. Outputs regenerate under `reports/` and `reports/figures/`, including `non_product_exclusions.csv`, `customer_concentration.csv`, `segment_concentration.csv`, `concentration_sensitivity.csv`, `segment_order_values.csv` and `breakeven_sensitivity.csv`. The large intermediate `data/processed/online_retail_ii_cleaned.csv` is generated locally and gitignored; the smaller final segment table `data/processed/rfm_customer_segments.csv` is committed for convenience and regenerated by the notebook.
+The notebook runs in Colab via the badge above. Outputs regenerate under `reports/` and `reports/figures/`, including `non_product_exclusions.csv`, `customer_concentration.csv`, `segment_concentration.csv`, `concentration_sensitivity.csv`, `segment_order_values.csv` and `breakeven_sensitivity.csv`. The large intermediate `data/processed/online_retail_ii_cleaned.csv` is local and gitignored; `data/processed/rfm_customer_segments.csv` is committed for convenience and regenerated by the notebook.
 
 ## Links and data source
 
-- **Methods, data dictionary, full tables:** [`docs/METHODS.md`](docs/METHODS.md)
+- **Methods, data dictionary, full tables and robustness checks:** [`docs/METHODS.md`](docs/METHODS.md)
 - **Companion cohort analysis (same non-product, outlier and return rules):** [alirezz2030/cohort-customer-analysis](https://github.com/alirezz2030/cohort-customer-analysis)
 - **Citation:** Chen, D. (2012). *Online Retail II* [Dataset]. UCI Machine Learning Repository. <https://doi.org/10.24432/C5CG6D>. Licence: CC BY 4.0.
 - **Code licence:** MIT — see [`LICENSE`](LICENSE).

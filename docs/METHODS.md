@@ -243,6 +243,8 @@ Reading:
 - **Ignore returns:** 5,852 scored customers, gross revenue £16,988,839.81, top-2 share 82.48%, pool 861 / £1,808,699.62 (10.65%); 98.6% stay in the same segment as primary.
 - **Shift every quantile boundary by ±0.03:** 89.3–90.9% of customers keep their segment, top-2 revenue share moves to 82.77–84.74%, and the pool moves to 676–1,059 customers (£1,391,938.86–£1,911,961.97). The direction of the headline is stable; the exact pool size depends on where the quintile lines fall.
 
+**Robustness summary:** including the 3,746 non-product lines (old base) changes segment membership for 1.3% of customers and lifts top-2 share to 84.4%. Keeping the 25 extreme product rows adds £75,942 (top-2 share 84.0% vs 83.9%; 99.9% keep their segment). Ignoring returns changes 1.4% of segments; shifting every quintile cut-off by ±0.03 keeps 89.3–90.9% of customers in the same segment.
+
 Full table: `reports/sensitivity_analysis.csv`; chart: `reports/figures/07_sensitivity.png`.
 
 ### Category revenue
@@ -320,7 +322,7 @@ This assumes each responding customer places **one** incremental order worth the
 
 Planning value uses `treated customers × planning incremental response × average net order value` for response campaigns (one extra order per responder). The two loyalty-lift rows use `trailing net revenue × lift` instead because they are not one-order response campaigns. For the combined pool row, break-even response assumes a uniform response across the pool at average cost (£39.22) and average order value (£424.22); "margin needed at planned response" uses the actual 15% / 10% mix.
 
-**Pool economics at a 30% margin:** planning incremental revenue of £42,663 gives £12,799 of contribution against £33,530 of campaign cost — a net **−£20,731**, so the plan does **not** pay back at 30% margin. The contribution margin needed to break even at the planned response is **67.3%** for Can't Lose Them and **103.3%** for At Risk (above 100% means At Risk's 10% planned response cannot break even even with zero COGS, since its 100%-margin break-even response is 10.33%). These are tests to run with own unit economics, not forecasts. Full table: `reports/recommendations.csv`.
+**Pool economics at a 30% margin:** planning incremental revenue of £42,663 gives £12,799 of contribution against £33,530 of campaign cost — a net **−£20,731**, so the plan does **not** pay back at 30% margin. The contribution margin needed to break even at the planned response is **67.3%** for Can't Lose Them and **103.3%** for At Risk (above 100% means At Risk's 10% planned response cannot break even even with zero COGS, since its 100%-margin break-even response is 10.33%). **Decision:** test the Can't Lose Them arm first; At Risk would need a 103% margin, so do not fund a paid At Risk win-back on these assumptions. These are tests to run with own unit economics, not forecasts. Full table: `reports/recommendations.csv`.
 
 ### Break-even sensitivity grid
 
@@ -340,14 +342,15 @@ Each cell is the break-even incremental response rate (%) at that margin and ord
 
 The 20% incremental-response sizing scenario (20% of the 855 pool customers placing one order at the £424.22 average net order value) is worth **£72,542** in net revenue — scenario arithmetic, not a forecast, and much smaller than a trailing-revenue percentage would imply.
 
-**Priority reasoning:** the core (Champions + Loyal Customers) already produces 83.9% of revenue from 40.8% of customers who are recent, frequent buyers, so protect it with low-cost loyalty perks rather than discounts. The at-risk pool is the only block that combines material revenue (£1.64M, 10.1%) with lapsed behaviour (all 855 past 180 days); a personal win-back for Can't Lose Them and a cheaper automated one for At Risk fit the economics, subject to the holdout test. Need Attention's 28.13% aggregate return rate (driven by a very small number of near-cancelled orders; mean customer return rate is 3.25%) makes a service/returns audit more sensible than a paid offer, and Hibernating's low value supports email-only reactivation.
+**Priority reasoning:** the core (Champions + Loyal Customers) already produces 83.9% of revenue from 40.8% of customers who are recent, frequent buyers, so protect it with low-cost loyalty perks rather than discounts. The at-risk pool is the only block that combines material revenue (£1.64M, 10.1%) with lapsed behaviour (all 855 past 180 days); test the Can't Lose Them personal win-back first because At Risk needs a 103% margin at its planned response. Need Attention's 28.13% aggregate return rate (driven by a very small number of near-cancelled orders; mean customer return rate is 3.25%) makes a service/returns audit more sensible than a paid offer, and Hibernating's low value supports email-only reactivation.
 
 ### Holdout design and power
 
-- **Design:** stratified 50/50 randomisation inside the pool — Can't Lose Them 197 treated / 197 holdout; At Risk 231 treated / 230 holdout; total 428 treated / 427 holdout. Treatment cost: 197 × £50 + 231 × £30 = **£16,780**. Holdout receives business as usual.
+- **Recommended first test:** Can't Lose Them only — 197 treated / 197 holdout, treatment cost 197 × £50 = **£9,850**. This is the arm that can break even at a plausible contribution margin (67.3% at the 15% planning response).
+- **Full-pool option (if At Risk is later included):** stratified 50/50 randomisation inside the pool — Can't Lose Them 197 treated / 197 holdout; At Risk 231 treated / 230 holdout; total 428 treated / 427 holdout. Treatment cost: 197 × £50 + 231 × £30 = **£16,780**. Holdout receives business as usual.
 - **Primary metric:** incremental net revenue per customer over the next 12 weeks (treated − holdout), pre-registered before launch. **Secondary:** reactivation rate (any positive order), orders per customer, return rate.
 - **Decision rule:** roll out only if the treated–holdout difference is positive and large enough to justify the campaign; if the confidence interval is too wide, extend the window or test in a larger population rather than declaring success.
-- **Power (binary reactivation, 10% baseline, two-sided α = 0.05, 80% power):** with 427 per arm the minimum detectable absolute lift is about **6.6 percentage points**; detecting a 10-point lift (10% → 20%) needs **199 per arm**; a 5-point lift (10% → 15%) needs **686 per arm**; 5% → 10% needs **435 per arm**.
+- **Power (binary reactivation, 10% baseline, two-sided α = 0.05, 80% power):** the Can't Lose Them-only test (197 per arm) detects about a **10.1 percentage-point** absolute lift; the full pool (427 per arm) detects about **6.6 points**. Detecting a 10-point lift (10% → 20%) needs **199 per arm**; a 5-point lift (10% → 15%) needs **686 per arm**; 5% → 10% needs **435 per arm**.
 - **Power (continuous 12-week revenue):** using the pool's observed trailing net-revenue standard deviation (£3,759.68) as a proxy, the minimum detectable difference is about **£720 per customer** (roughly 37% of the £1,923.64 pool mean). This is a planning approximation, not a guarantee.
 
 ### Reproducibility
