@@ -28,7 +28,7 @@ Companion document to the short [README](../README.md). Every number here is pro
 
 ## 2. Cleaning rules and audit
 
-The outlier and returns rules are shared with the companion [cohort repository](https://github.com/alirezz2030/cohort-customer-analysis) so both projects use one outlier treatment and one returns treatment. **Non-product exclusion is specific to this product/RFM analysis.**
+The non-product exclusion, outlier and returns rules are shared with the companion [cohort repository](https://github.com/alirezz2030/cohort-customer-analysis) so both projects use one non-product exclusion, one outlier treatment and one returns treatment.
 
 | Step | Rule | Raw / intermediate count | Resulting rows |
 |---|---|---:|---:|

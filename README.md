@@ -14,7 +14,7 @@
 
 > **Non-product lines removed first.** We exclude **3,746 non-product adjustment/service/test lines** (14 codes; gross £307,526.55, returns −£374,889.55, net −£67,363.00) before the outlier audit so postage (`POST`, `DOT`), carriage (`C2`, `23444`), manual adjustments (`M`), discounts (`D`), charges (`23574`), bank charges, sample pads, commission, adjustments and test entries cannot inflate product revenue, Frequency, Monetary or segment membership. Non-standard codes that are real products (for example `SP1002`, KID'S CHALKBOARD/EASEL) are kept. Full table: [`reports/non_product_exclusions.csv`](reports/non_product_exclusions.csv).
 >
-> **Outlier exclusion, in one sentence.** On the remaining product lines we exclude **25 extreme rows** that exceed the 3×IQR upper fences on **both** Quantity (>42) and UnitPrice (>£11.25); they carry **£78,437.91 (0.46% of gross product sales value)**. The outlier and return rules are shared with the [companion cohort repository](https://github.com/alirezz2030/cohort-customer-analysis); the non-product exclusion is specific to this product/RFM analysis.
+> **Outlier exclusion, in one sentence.** On the remaining product lines we exclude **25 extreme rows** that exceed the 3×IQR upper fences on **both** Quantity (>42) and UnitPrice (>£11.25); they carry **£78,437.91 (0.46% of gross product sales value)**. The non-product exclusion, outlier rule and return rule are shared with the [companion cohort repository](https://github.com/alirezz2030/cohort-customer-analysis), so both product analyses use the same 5,875-customer cleaned product base.
 
 <p align="center">
   <img src="reports/figures/01_segment_value.png" width="900" alt="Net revenue by RFM segment: Champions and Loyal Customers earn most of the revenue" />
@@ -81,6 +81,6 @@ The notebook clones and runs in Colab via the badge above. Outputs regenerate un
 ## Links and data source
 
 - **Methods, data dictionary, full tables:** [`docs/METHODS.md`](docs/METHODS.md)
-- **Companion cohort analysis (same outlier and return rules; non-product exclusion is local):** [alirezz2030/cohort-customer-analysis](https://github.com/alirezz2030/cohort-customer-analysis)
+- **Companion cohort analysis (same non-product, outlier and return rules):** [alirezz2030/cohort-customer-analysis](https://github.com/alirezz2030/cohort-customer-analysis)
 - **Citation:** Chen, D. (2012). *Online Retail II* [Dataset]. UCI Machine Learning Repository. <https://doi.org/10.24432/C5CG6D>. Licence: CC BY 4.0.
 - **Code licence:** MIT — see [`LICENSE`](LICENSE).

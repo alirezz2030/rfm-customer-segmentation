@@ -6,8 +6,9 @@ The headline analysis runs on the real UCI Online Retail II dataset
 A synthetic generator in ``src/generate_data.py`` provides deterministic test
 data in ``data/test_data/`` for the unit and regression test suite.
 
-Cleaning rules (the outlier and returns rules are shared with the companion
-cohort repository, https://github.com/alirezz2030/cohort-customer-analysis):
+Cleaning rules (the non-product exclusion, outlier and returns rules are
+shared with the companion cohort repository,
+https://github.com/alirezz2030/cohort-customer-analysis):
 * missing CustomerID rows are dropped;
 * exact duplicates and non-positive UnitPrice rows are dropped;
 * missing descriptions are labelled UNKNOWN for grouping only;
@@ -349,8 +350,8 @@ def clean_data(
        Quantity < 0) with positive UnitPrice and net them in revenue.
     8. TotalPrice = Quantity * UnitPrice (Quantity stays integer) and validate.
 
-    The outlier and returns rules are shared with the companion cohort
-    repository; non-product exclusion is applied here for product/RFM analysis.
+    The non-product exclusion, outlier and returns rules are shared with the
+    companion cohort repository so both product analyses use the same base.
     """
     if outlier_policy not in {"drop", "keep", "cap"}:
         raise ValueError("outlier_policy must be 'drop', 'keep' or 'cap'")
